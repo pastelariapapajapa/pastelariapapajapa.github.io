@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="google" content="notranslate">
+<title>Papa Japa · Produção</title>
+<meta name="theme-color" content="#e8590c">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥟</text></svg>">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#fff8ef;color:#2b1d12}
+  .wrap{max-width:520px;margin:0 auto;padding:18px 16px 40px}
+  h1{font-size:22px;margin:4px 0 2px}
+  .sub{color:#7a6552;font-size:14px;margin:0 0 18px}
+  .card{background:#fff;border:1px solid #f0dfc8;border-radius:14px;padding:16px;margin-bottom:14px}
+  .lab{font-size:13px;color:#7a6552;margin-bottom:8px;font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  .tipos{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .tipos button{padding:14px 6px;border-radius:10px;border:2px solid #f0dfc8;background:#fff;font-size:16px;font-weight:600;color:#2b1d12}
+  .tipos button.on{border-color:#e8590c;background:#fff1e6;color:#c2410c}
+  .btn{display:block;width:100%;padding:15px;border:0;border-radius:12px;font-size:17px;font-weight:700;background:#e8590c;color:#fff}
+  .btn.sec{background:#fff;color:#c2410c;border:2px solid #f3c7a6}
+  .btn:disabled{opacity:.5}
+  input[type=text],textarea{width:100%;padding:12px;border:1px solid #e6d3bb;border-radius:10px;font-size:16px;font-family:inherit}
+  #preview{width:100%;border-radius:10px;margin-top:10px;display:none}
+  .linha{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f6ead9}
+  .linha:last-child{border-bottom:0}
+  .linha span{font-size:16px}
+  .linha input{width:84px;padding:10px;border:1px solid #e6d3bb;border-radius:10px;font-size:18px;text-align:center}
+  .linha input.vazio{border-color:#f59f00;background:#fff9db}
+  .total{font-size:18px;font-weight:700;text-align:right;margin-top:10px}
+  .msg{padding:12px;border-radius:10px;font-size:15px;margin-bottom:12px;display:none}
+  .msg.ok{background:#ebfbee;color:#2b8a3e;display:block}
+  .msg.erro{background:#fff5f5;color:#c92a2a;display:block}
+  .msg.info{background:#fff9db;color:#8a6d00;display:block}
+  .hide{display:none}
+  .spin{display:inline-block;width:18px;height:18px;border:3px solid #fff;border-top-color:transparent;border-radius:50%;animation:g 1s linear infinite;vertical-align:-3px;margin-right:8px}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .motivos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .motivos button{padding:12px 6px;border-radius:10px;border:2px solid #f0dfc8;background:#fff;font-size:15px;font-weight:600;color:#2b1d12}
+  .motivos button.on{border-color:#c92a2a;background:#fff5f5;color:#c92a2a}
+  .perda{border:2px solid #ffc9c9;border-radius:12px;padding:12px;margin-top:14px;background:#fffafa}
+  #previewPerda{width:100%;border-radius:10px;margin-top:10px;display:none}
+</style>
+</head>
+<body class="notranslate">
+<div class="wrap">
+  <h1>🥟 Papa Japa · Produção</h1>
+  <p class="sub">Tire a foto da folha e mande. A gente lê os números pra você.</p>
+
+  <div id="msg" class="msg"></div>
+
+  <div class="card">
+    <div class="lab">1. O que é?</div>
+    <div class="tipos" id="tipos"></div>
+  </div>
+
+  <div class="card">
+    <div class="lab">2. Foto da folha</div>
+    <input id="arquivo" type="file" accept="image/*" capture="environment" class="hide">
+    <button class="btn" id="btnFoto">📷 Tirar / escolher foto</button>
+    <img id="preview" alt="Foto da folha">
+    <button class="btn sec" id="btnManual" style="margin-top:10px">Digitar sem foto</button>
+  </div>
+
+  <div class="card hide" id="conferir">
+    <div class="lab">3. Confira os números</div>
+    <div id="lista"></div>
+    <div class="total">Total: <span id="total">0</span></div>
+    <div class="perda hide" id="blocoPerda">
+      <div class="lab" style="color:#c92a2a">Por que perdeu? (obrigatório)</div>
+      <div class="motivos" id="motivos"></div>
+      <div class="lab" style="color:#c92a2a;margin-top:14px">Foto da perda</div>
+      <input id="arquivoPerda" type="file" accept="image/*" capture="environment" class="hide">
+      <button class="btn sec" id="btnFotoPerda" type="button">📷 Foto dos pastéis perdidos</button>
+      <img id="previewPerda" alt="Foto da perda">
+    </div>
+    <div style="margin-top:14px">
+      <input type="text" id="quem" placeholder="Quem está enviando? (opcional)">
+    </div>
+    <div style="margin-top:10px">
+      <textarea id="obs" rows="2" placeholder="Observação (opcional)"></textarea>
+    </div>
+    <button class="btn" id="btnSalvar" style="margin-top:14px">Confirmar e salvar</button>
+  </div>
+</div>
+
+<script>
+  var API = 'https://script.google.com/macros/s/AKfycbw3n2LeDamF2TuJtX4mdaYIsDJojg1a8tZnVfgB-puRJKRFLmM1C782iQLhn6_7h-aKBg/exec';
+  var SABORES = ['Carne com Queijo','Carne','Frango com Requeijão','Queijo','Bauru','Pizza','Especial do Papa','Super Papa de Carne','Brócolis','Calabresa com Requeijão','Milho','Super Papa de Frango','Caipira','Frango com Queijo','2 Queijos'];
+  var TIPOS = ['Contagem','Produzido','Perda'];
+  var MOTIVOS = ['Abriu na fritura','Massa rasgou/furou','Recheio vazou','Queimou','Caiu / sujou','Grudou / congelou mal','Venceu / velho','Erro de pedido','Outro'];
+
+  // Fala com a planilha (Google Apps Script). Sem login, sem cookies.
+  function api(acao, corpo, ok, falha) {
+    corpo = corpo || {}; corpo.acao = acao;
+    fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow',
+                 headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { if (j.ok) ok(j.dados); else falha(new Error(j.erro || 'erro')); })
+      .catch(function (e) { falha(new Error('sem conexão (' + e.message + ')')); });
+  }
+  var estado = { tipo: null, fotoUrl: '', lendo: false, motivo: '', fotoPerdaUrl: '', enviandoPerda: false };
+
+  function el(id) { return document.getElementById(id); }
+  function msg(tipo, texto) { var m = el('msg'); m.className = 'msg ' + tipo; m.textContent = texto; if (tipo) window.scrollTo(0, 0); }
+
+  // Tipos
+  TIPOS.forEach(function (t) {
+    var b = document.createElement('button');
+    b.textContent = t; b.type = 'button';
+    b.onclick = function () {
+      estado.tipo = t;
+      Array.prototype.forEach.call(el('tipos').children, function (x) { x.classList.toggle('on', x === b); });
+      var perda = t === 'Perda';
+      el('blocoPerda').classList.toggle('hide', !perda);
+      el('quem').placeholder = perda ? 'Quem está enviando? (obrigatório)' : 'Quem está enviando? (opcional)';
+      el('obs').placeholder = perda ? 'Conte o que aconteceu (opcional)' : 'Observação (opcional)';
+    };
+    el('tipos').appendChild(b);
+  });
+
+  // Motivos da perda
+  MOTIVOS.forEach(function (m) {
+    var b = document.createElement('button');
+    b.textContent = m; b.type = 'button';
+    b.onclick = function () {
+      estado.motivo = m;
+      Array.prototype.forEach.call(el('motivos').children, function (x) { x.classList.toggle('on', x === b); });
+    };
+    el('motivos').appendChild(b);
+  });
+
+  // Foto da perda (vai direto pro Drive)
+  el('btnFotoPerda').onclick = function () { el('arquivoPerda').click(); };
+  el('arquivoPerda').onchange = function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    reduzir(f, function (dataUrl) {
+      el('previewPerda').src = dataUrl; el('previewPerda').style.display = 'block';
+      var b = el('btnFotoPerda');
+      b.disabled = true; b.innerHTML = '<span class="spin" style="border-color:#c2410c;border-top-color:transparent"></span>Enviando foto...';
+      estado.enviandoPerda = true; estado.fotoPerdaUrl = '';
+      api('salvarFotoPerda', { base64: dataUrl.split(',')[1] },
+        function (url) {
+          estado.enviandoPerda = false; estado.fotoPerdaUrl = url;
+          b.disabled = false; b.textContent = '✅ Foto enviada (tocar pra trocar)';
+        },
+        function (e) {
+          estado.enviandoPerda = false;
+          b.disabled = false; b.textContent = '📷 Foto dos pastéis perdidos';
+          msg('erro', 'A foto da perda não subiu: ' + e.message + '. Tente de novo.');
+        });
+    });
+  };
+
+  // Lista de sabores para conferir
+  function montarLista(itens) {
+    var lista = el('lista'); lista.innerHTML = '';
+    SABORES.forEach(function (s) {
+      var linha = document.createElement('div'); linha.className = 'linha';
+      var nome = document.createElement('span'); nome.textContent = s;
+      var inp = document.createElement('input');
+      inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.inputMode = 'numeric'; inp.dataset.sabor = s;
+      var v = itens ? itens[s] : null;
+      if (v === null || v === undefined) { inp.value = ''; if (itens) inp.classList.add('vazio'); } else { inp.value = v; }
+      inp.oninput = function () { inp.classList.remove('vazio'); somar(); };
+      linha.appendChild(nome); linha.appendChild(inp); lista.appendChild(linha);
+    });
+    somar();
+    el('conferir').classList.remove('hide');
+    el('conferir').scrollIntoView({ behavior: 'smooth' });
+  }
+  function somar() {
+    var t = 0;
+    document.querySelectorAll('#lista input').forEach(function (i) { t += Number(i.value) || 0; });
+    el('total').textContent = t;
+  }
+
+  // Foto
+  el('btnFoto').onclick = function () {
+    if (!estado.tipo) { msg('erro', 'Escolha primeiro: Contagem, Produzido ou Perda.'); return; }
+    el('arquivo').click();
+  };
+  el('btnManual').onclick = function () {
+    if (!estado.tipo) { msg('erro', 'Escolha primeiro: Contagem, Produzido ou Perda.'); return; }
+    estado.fotoUrl = ''; msg('', ''); montarLista(null);
+  };
+
+  el('arquivo').onchange = function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    reduzir(f, function (dataUrl) {
+      el('preview').src = dataUrl; el('preview').style.display = 'block';
+      var base64 = dataUrl.split(',')[1];
+      var b = el('btnFoto');
+      b.disabled = true; b.innerHTML = '<span class="spin"></span>Lendo a folha...';
+      msg('', '');
+      api('lerFoto', { tipo: estado.tipo, base64: base64, mime: 'image/jpeg' },
+        function (r) {
+          b.disabled = false; b.textContent = '📷 Tirar outra foto';
+          estado.fotoUrl = r.fotoUrl;
+          if (r.aviso) msg('info', r.aviso); else msg('info', 'Pronto! Confira os números abaixo antes de salvar. Os amarelos a IA não conseguiu ler.');
+          montarLista(r.itens);
+        },
+        function (e) {
+          b.disabled = false; b.textContent = '📷 Tirar / escolher foto';
+          msg('erro', 'Deu erro ao enviar a foto: ' + e.message + '. Tente de novo ou use "Digitar sem foto".');
+        });
+    });
+  };
+
+  // Diminui a foto antes de mandar (mais rápido no 4G)
+  function reduzir(arquivo, cb) {
+    var leitor = new FileReader();
+    leitor.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 1600, w = img.width, h = img.height;
+        if (w > max || h > max) { var k = Math.min(max / w, max / h); w = Math.round(w * k); h = Math.round(h * k); }
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        cb(c.toDataURL('image/jpeg', 0.85));
+      };
+      img.src = leitor.result;
+    };
+    leitor.readAsDataURL(arquivo);
+  }
+
+  // Salvar
+  el('btnSalvar').onclick = function () {
+    var itens = {}, faltando = 0;
+    document.querySelectorAll('#lista input').forEach(function (i) {
+      if (i.value === '') { if (estado.tipo === 'Contagem') faltando++; itens[i.dataset.sabor] = 0; }
+      else itens[i.dataset.sabor] = Number(i.value);
+    });
+    if (estado.tipo === 'Perda') {
+      if (!estado.motivo) { msg('erro', 'Escolha o motivo da perda.'); el('blocoPerda').scrollIntoView({ behavior: 'smooth' }); return; }
+      if (!el('quem').value.trim()) { msg('erro', 'Na perda, coloque quem está enviando.'); el('quem').focus(); return; }
+      if (estado.enviandoPerda) { msg('info', 'Espere a foto da perda terminar de subir.'); return; }
+      if (!estado.fotoPerdaUrl && !confirm('Sem foto da perda. Salvar mesmo assim?')) return;
+    }
+    if (faltando && !confirm(faltando + ' sabor(es) ficaram em branco e vão como zero. Salvar assim?')) return;
+    var b = this; b.disabled = true; b.innerHTML = '<span class="spin"></span>Salvando...';
+    api('salvar', { dados: { tipo: estado.tipo, itens: itens, fotoUrl: estado.fotoUrl, obs: el('obs').value, quem: el('quem').value,
+               motivo: estado.tipo === 'Perda' ? estado.motivo : '', fotoPerdaUrl: estado.tipo === 'Perda' ? estado.fotoPerdaUrl : '' } },
+      function (r) {
+        b.disabled = false; b.textContent = 'Confirmar e salvar';
+        msg('ok', '✅ ' + estado.tipo + ' salvo! ' + r.total + ' pastéis. Valeu!');
+        el('conferir').classList.add('hide'); el('preview').style.display = 'none';
+        el('btnFoto').textContent = '📷 Tirar / escolher foto'; el('arquivo').value = ''; el('obs').value = '';
+        estado.motivo = ''; estado.fotoPerdaUrl = ''; el('arquivoPerda').value = ''; el('previewPerda').style.display = 'none';
+        el('btnFotoPerda').textContent = '📷 Foto dos pastéis perdidos';
+        Array.prototype.forEach.call(el('motivos').children, function (x) { x.classList.remove('on'); });
+      },
+      function (e) {
+        b.disabled = false; b.textContent = 'Confirmar e salvar';
+        msg('erro', 'Não salvou: ' + e.message);
+      });
+  };
+</script>
+</body>
+</html>
