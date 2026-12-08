@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google" content="notranslate">
-<title>Papa Japa · Produção</title>
+<title>Papa Japa</title>
 <meta name="theme-color" content="#260652">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -50,17 +50,51 @@
   .motivos button.on{border-color:#c92a2a;background:#fff5f5;color:#c92a2a}
   .perda{border:2px solid #ffc9c9;border-radius:12px;padding:12px;margin-top:14px;background:#fffafa}
   #previewPerda{width:100%;border-radius:10px;margin-top:10px;display:none}
+  .abas{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:-4px 0 14px;position:sticky;top:0;z-index:5;background:#fff8ef;padding:6px 0}
+  .abas button{padding:11px 4px;border-radius:12px;border:2px solid #e9d8f5;background:#fff;font-size:15px;font-weight:700;color:#260652}
+  .abas button.on{background:#260652;border-color:#260652;color:#fff}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .chips button{padding:8px 12px;border-radius:20px;border:2px solid #e9d8f5;background:#fff;font-size:14px;font-weight:600;color:#260652}
+  .chips button.on{background:#f1e8fb;border-color:#7c3aed}
+  .prog{height:10px;background:#f1e8fb;border-radius:6px;overflow:hidden;margin:8px 0 4px}
+  .prog div{height:100%;background:#2b8a3e;width:0}
+  .turno{font-size:13px;font-weight:800;color:#260652;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
+  .tk{background:#fff;border:1px solid #f0dfc8;border-left:5px solid #d6c4ea;border-radius:12px;padding:12px;margin-bottom:8px}
+  .tk.critica{border-left-color:#e8590c}
+  .tk.ok{border-left-color:#2b8a3e;background:#f6fff7}
+  .tk.atr{border-left-color:#c92a2a;background:#fff8f8}
+  .tk .t{font-size:16px;font-weight:700}
+  .tk .m{font-size:13px;color:#7a6552;margin-top:3px}
+  .tag{display:inline-block;font-size:11px;font-weight:800;padding:2px 7px;border-radius:10px;margin-left:4px;vertical-align:1px}
+  .tag.c{background:#fff1e6;color:#c2410c}.tag.f{background:#e7f5ff;color:#1864ab}.tag.tp{background:#f3f0ff;color:#5f3dc4}
+  .tag.ok{background:#ebfbee;color:#2b8a3e}.tag.atr{background:#fff5f5;color:#c92a2a}
+  .acao{margin-top:10px;display:none}
+  .tk.aberta .acao{display:block}
+  .acao input[type=number]{width:120px;padding:12px;border:1px solid #e6d3bb;border-radius:10px;font-size:18px;text-align:center}
+  .acao img{width:100%;border-radius:10px;margin-top:8px}
+  .kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .kpi{background:#fff;border:1px solid #f0dfc8;border-radius:12px;padding:12px;text-align:center}
+  .kpi b{display:block;font-size:24px;color:#260652}.kpi span{font-size:12px;color:#7a6552}
+  .rk{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f6ead9;font-size:15px}
+  .nota{font-weight:800;padding:2px 10px;border-radius:10px}
 </style>
 </head>
 <body class="notranslate">
 <div class="wrap">
   <div class="topo">
     <img src="logo.png" alt="Papa Japa">
-    <p>Produção · tire a foto da folha e mande</p>
+    <p id="subtitulo">Produção · tire a foto da folha e mande</p>
+  </div>
+
+  <div class="abas" id="abas">
+    <button data-tela="telaProducao" class="on">📦 Produção</button>
+    <button data-tela="telaChecklist">✅ Checklist</button>
+    <button data-tela="telaPainel">📊 Painel</button>
   </div>
 
   <div id="msg" class="msg"></div>
 
+  <div id="telaProducao">
   <div class="card">
     <div class="lab">1. O que é?</div>
     <div class="tipos" id="tipos"></div>
@@ -93,6 +127,26 @@
       <textarea id="obs" rows="2" placeholder="Observação (opcional)"></textarea>
     </div>
     <button class="btn" id="btnSalvar" style="margin-top:14px">Confirmar e salvar</button>
+  </div>
+  </div>
+
+  <div id="telaChecklist" class="hide">
+    <div class="card">
+      <div class="lab">Quem é você?</div>
+      <input type="text" id="ckNome" placeholder="Seu nome">
+    </div>
+    <div class="chips" id="ckSetores"></div>
+    <div class="card" style="padding:12px 16px">
+      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700"><span id="ckDia">Hoje</span><span id="ckProg">0/0</span></div>
+      <div class="prog"><div id="ckBarra"></div></div>
+    </div>
+    <div id="ckLista"><p class="sub">Carregando tarefas...</p></div>
+    <button class="btn sec" id="ckAtualizar" style="margin-top:10px">↻ Atualizar lista</button>
+  </div>
+
+  <div id="telaPainel" class="hide">
+    <div id="pnConteudo"><p class="sub">Carregando painel...</p></div>
+    <button class="btn sec" id="pnAtualizar" style="margin-top:10px">↻ Atualizar</button>
   </div>
 </div>
 
@@ -269,6 +323,159 @@
         msg('erro', 'Não salvou: ' + e.message);
       });
   };
+
+  // ================= NAVEGAÇÃO =================
+  var SUBT = { telaProducao: 'Produção · tire a foto da folha e mande', telaChecklist: 'Checklist da equipe · marque o que fez', telaPainel: 'Painel do dono · como está o dia' };
+  Array.prototype.forEach.call(el('abas').children, function (b) {
+    b.onclick = function () { abrirTela(b.dataset.tela); };
+  });
+  function abrirTela(id) {
+    ['telaProducao', 'telaChecklist', 'telaPainel'].forEach(function (t) { el(t).classList.toggle('hide', t !== id); });
+    Array.prototype.forEach.call(el('abas').children, function (b) { b.classList.toggle('on', b.dataset.tela === id); });
+    el('subtitulo').textContent = SUBT[id];
+    msg('', '');
+    try { localStorage.setItem('pjTela', id); } catch (e) {}
+    if (id === 'telaChecklist') carregarChecklist();
+    if (id === 'telaPainel') carregarPainel();
+  }
+
+  // ================= CHECKLIST =================
+  var ck = { dados: null, setor: 'Todos', aberta: null, fotos: {} };
+  try { el('ckNome').value = localStorage.getItem('pjNome') || ''; ck.setor = localStorage.getItem('pjSetor') || 'Todos'; } catch (e) {}
+  el('ckNome').oninput = function () { try { localStorage.setItem('pjNome', this.value.trim()); } catch (e) {} };
+  el('ckAtualizar').onclick = function () { carregarChecklist(); };
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+
+  function carregarChecklist() {
+    el('ckLista').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Carregando tarefas...</p>';
+    api('checklistHoje', {}, function (d) { ck.dados = d; desenharChecklist(); },
+      function (e) { el('ckLista').innerHTML = ''; msg('erro', 'Não carregou o checklist: ' + e.message); });
+  }
+
+  function desenharChecklist() {
+    var d = ck.dados; if (!d) return;
+    var setores = ['Todos'];
+    d.tarefas.forEach(function (t) { if (setores.indexOf(t.setor) < 0) setores.push(t.setor); });
+    if (setores.indexOf(ck.setor) < 0) ck.setor = 'Todos';
+    el('ckSetores').innerHTML = '';
+    setores.forEach(function (s) {
+      var b = document.createElement('button'); b.textContent = s; b.className = s === ck.setor ? 'on' : '';
+      b.onclick = function () { ck.setor = s; try { localStorage.setItem('pjSetor', s); } catch (e) {} desenharChecklist(); };
+      el('ckSetores').appendChild(b);
+    });
+    var lista = d.tarefas.filter(function (t) { return ck.setor === 'Todos' || t.setor === ck.setor; });
+    var feitas = lista.filter(function (t) { return t.feito; }).length;
+    el('ckDia').textContent = d.dia + ' ' + d.data.slice(8, 10) + '/' + d.data.slice(5, 7) + ' · ' + d.hora;
+    el('ckProg').textContent = feitas + '/' + lista.length + ' feitas';
+    el('ckBarra').style.width = (lista.length ? Math.round(100 * feitas / lista.length) : 0) + '%';
+    var html = '', turnoAtual = '';
+    lista.forEach(function (t) {
+      if (t.turno !== turnoAtual) { turnoAtual = t.turno; html += '<div class="turno">' + esc(t.turno) + '</div>'; }
+      var cls = 'tk' + (t.critica ? ' critica' : '') + (t.feito ? ' ok' : (t.atrasada ? ' atr' : '')) + (ck.aberta === t.id && !t.feito ? ' aberta' : '');
+      var tags = '';
+      if (t.critica) tags += '<span class="tag c">CRÍTICA</span>';
+      if (/foto/i.test(t.registro)) tags += '<span class="tag f">📷 FOTO</span>';
+      if (/temp/i.test(t.registro)) tags += '<span class="tag tp">🌡️ até ' + esc(t.limite) + '°C</span>';
+      var meta;
+      if (t.feito) {
+        meta = '✅ ' + esc(t.feito.pessoa) + ' às ' + esc(t.feito.hora) + (t.feito.status === 'Atrasado' ? ' <span class="tag atr">ATRASADO</span>' : ' <span class="tag ok">NO PRAZO</span>');
+        if (t.feito.valor !== '') meta += ' · ' + esc(t.feito.valor) + '°C' + (t.feito.fora ? ' <span class="tag atr">ACIMA DO LIMITE</span>' : '');
+        if (t.feito.ia !== '') meta += '<br>🤖 IA: ' + esc(t.feito.ia) + '% · ' + esc(t.feito.iaObs);
+      } else {
+        meta = (t.prazo ? 'Até ' + esc(t.prazo) : 'Sem prazo') + (t.atrasada ? ' <span class="tag atr">PENDENTE</span>' : '') + (t.responsavel ? ' · ' + esc(t.responsavel) : '');
+      }
+      var acao = '';
+      if (!t.feito) {
+        acao = '<div class="acao">';
+        if (t.observar) acao += '<div class="m" style="margin-bottom:8px">👀 ' + esc(t.observar) + '</div>';
+        if (/temp/i.test(t.registro)) acao += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><input type="number" inputmode="decimal" step="0.1" id="tv_' + t.id + '" placeholder="°C"><span style="font-size:15px">°C</span></div>';
+        if (/foto/i.test(t.registro) || /temp/i.test(t.registro)) acao += '<button class="btn sec" type="button" data-foto="' + t.id + '">📷 ' + (/foto/i.test(t.registro) ? 'Tirar foto (obrigatória)' : 'Foto (opcional)') + '</button>' + (ck.fotos[t.id] ? '<img src="' + ck.fotos[t.id] + '">' : '');
+        acao += '<input type="text" id="to_' + t.id + '" placeholder="Observação (opcional)" style="margin-top:8px">';
+        acao += '<button class="btn" type="button" data-feito="' + t.id + '" style="margin-top:8px">✓ Marcar como feita</button></div>';
+      }
+      html += '<div class="' + cls + '" data-id="' + t.id + '"><div class="t">' + esc(t.tarefa) + tags + '</div><div class="m">' + meta + '</div>' + acao + '</div>';
+    });
+    el('ckLista').innerHTML = html || '<p class="sub">Nenhuma tarefa pra hoje nesse setor.</p>';
+    Array.prototype.forEach.call(el('ckLista').querySelectorAll('.tk'), function (div) {
+      div.querySelector('.t').onclick = function () {
+        var id = div.dataset.id; ck.aberta = ck.aberta === id ? null : id; desenharChecklist();
+      };
+    });
+    Array.prototype.forEach.call(el('ckLista').querySelectorAll('[data-foto]'), function (b) { b.onclick = function () { tirarFotoTarefa(b.dataset.foto); }; });
+    Array.prototype.forEach.call(el('ckLista').querySelectorAll('[data-feito]'), function (b) { b.onclick = function () { marcarFeita(b.dataset.feito, b); }; });
+  }
+
+  var inputFotoCk = document.createElement('input');
+  inputFotoCk.type = 'file'; inputFotoCk.accept = 'image/*'; inputFotoCk.setAttribute('capture', 'environment'); inputFotoCk.className = 'hide';
+  document.body.appendChild(inputFotoCk);
+  var fotoAlvo = null;
+  function tirarFotoTarefa(id) { fotoAlvo = id; inputFotoCk.value = ''; inputFotoCk.click(); }
+  inputFotoCk.onchange = function () {
+    var f = this.files && this.files[0]; if (!f || !fotoAlvo) return;
+    var id = fotoAlvo;
+    reduzir(f, function (dataUrl) { ck.fotos[id] = dataUrl; desenharChecklist(); });
+  };
+
+  function marcarFeita(id, b) {
+    var nome = el('ckNome').value.trim();
+    if (!nome) { msg('erro', 'Coloque seu nome lá em cima antes de marcar.'); el('ckNome').focus(); return; }
+    var t = ck.dados.tarefas.filter(function (x) { return x.id === id; })[0];
+    var dados = { id: id, pessoa: nome, obs: (el('to_' + id) || {}).value || '' };
+    if (/temp/i.test(t.registro)) {
+      var v = (el('tv_' + id) || {}).value;
+      if (v === '' || v === undefined) { msg('erro', 'Coloque a temperatura.'); return; }
+      dados.valor = v;
+    }
+    if (ck.fotos[id]) dados.base64 = ck.fotos[id].split(',')[1];
+    if (/foto/i.test(t.registro) && !dados.base64) { msg('erro', 'Essa tarefa precisa de foto.'); return; }
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (dados.base64 ? 'Enviando e conferindo a foto...' : 'Salvando...');
+    api('registrarTarefa', { dados: dados }, function (r) {
+      delete ck.fotos[id]; ck.aberta = null;
+      var txt = '✅ "' + t.tarefa + '" feita ' + (r.status === 'Atrasado' ? '(atrasada)' : 'no prazo') + '.';
+      if (r.fora) txt += ' ⚠️ Temperatura acima do limite!';
+      if (r.ia !== '' && r.ia !== undefined) txt += ' IA: ' + r.ia + '% — ' + r.iaObs;
+      msg(r.fora || (r.ia !== '' && Number(r.ia) < 70) ? 'info' : 'ok', txt);
+      carregarChecklist();
+    }, function (e) { b.disabled = false; b.textContent = '✓ Marcar como feita'; msg('erro', 'Não salvou: ' + e.message); });
+  }
+
+  // ================= PAINEL =================
+  el('pnAtualizar').onclick = function () { carregarPainel(); };
+  function carregarPainel() {
+    el('pnConteudo').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Carregando painel...</p>';
+    api('painelChecklist', {}, desenharPainel, function (e) { el('pnConteudo').innerHTML = ''; msg('erro', 'Não carregou o painel: ' + e.message); });
+  }
+  function corNota(n) { return n >= 90 ? 'background:#ebfbee;color:#2b8a3e' : (n >= 70 ? 'background:#fff9db;color:#8a6d00' : 'background:#fff5f5;color:#c92a2a'); }
+  function desenharPainel(p) {
+    var pend = p.pendentes.filter(function (t) { return t.atrasada; });
+    var h = '<div class="kpis"><div class="kpi"><b>' + p.feitas + '/' + p.total + '</b><span>feitas hoje</span></div>' +
+      '<div class="kpi"><b style="color:#c92a2a">' + pend.length + '</b><span>pendentes vencidas</span></div>' +
+      '<div class="kpi"><b style="color:#e8590c">' + p.atrasadas + '</b><span>feitas atrasadas</span></div></div>';
+    h += '<div class="card" style="margin-top:14px"><div class="lab">🚨 Alertas</div>' + (p.alertas.length ? p.alertas.map(function (a) { return '<div class="rk">' + esc(a) + '</div>'; }).join('') : '<p class="sub" style="margin:0">Nenhum alerta. 👊</p>') + '</div>';
+    h += '<div class="card"><div class="lab">⏰ Pendentes (prazo vencido)</div>' + (pend.length ? pend.map(function (t) { return '<div class="rk"><span>' + (t.critica ? '⛔ ' : '') + esc(t.tarefa) + '</span><span style="color:#c92a2a">' + esc(t.prazo) + '</span></div>'; }).join('') : '<p class="sub" style="margin:0">Nada vencido até agora.</p>') + '</div>';
+    h += '<div class="card"><div class="lab">🏆 Nota da equipe (últimos 7 dias)</div>' + (p.ranking.length ? p.ranking.map(function (r) { return '<div class="rk"><span>' + esc(r.pessoa) + ' <span style="color:#7a6552;font-size:13px">· ' + r.feitas + ' feitas' + (r.atrasadas ? ', ' + r.atrasadas + ' atrasadas' : '') + '</span></span><span class="nota" style="' + corNota(r.nota) + '">' + r.nota + '</span></div>'; }).join('') : '<p class="sub" style="margin:0">Ainda sem registros.</p>') + '<p class="sub" style="margin:10px 0 0;font-size:12px">No prazo = 100 · atrasada = 60 · tarefa crítica pesa em dobro.</p></div>';
+    h += '<div class="card"><div class="lab">📷 Foto modelo para a IA</div><p class="sub" style="margin:0 0 8px">Tire a foto de como a tarefa deve ficar. A IA compara as fotos da equipe com ela.</p><select id="pnRefTarefa" style="width:100%;padding:12px;border-radius:10px;border:1px solid #e6d3bb;font-size:15px">' +
+      p.tarefas.filter(function (t) { return /foto/i.test(t.registro); }).map(function (t) { return '<option value="' + t.id + '">' + (t.temReferencia ? '✔ ' : '') + esc(t.tarefa) + '</option>'; }).join('') +
+      '</select><input type="text" id="pnRefObs" placeholder="O que a IA deve observar? (ex.: bancada sem resto de massa)" style="margin-top:8px"><button class="btn sec" id="pnRefBtn" style="margin-top:8px">📷 Tirar foto modelo</button></div>';
+    el('pnConteudo').innerHTML = h;
+    el('pnRefBtn').onclick = function () { fotoRef = true; inputFotoRef.value = ''; inputFotoRef.click(); };
+  }
+  var fotoRef = false;
+  var inputFotoRef = document.createElement('input');
+  inputFotoRef.type = 'file'; inputFotoRef.accept = 'image/*'; inputFotoRef.setAttribute('capture', 'environment'); inputFotoRef.className = 'hide';
+  document.body.appendChild(inputFotoRef);
+  inputFotoRef.onchange = function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    var b = el('pnRefBtn'); b.disabled = true; b.innerHTML = '<span class="spin" style="border-color:#c2410c;border-top-color:transparent"></span>Salvando foto modelo...';
+    reduzir(f, function (dataUrl) {
+      api('definirReferencia', { dados: { id: el('pnRefTarefa').value, base64: dataUrl.split(',')[1], observar: el('pnRefObs').value } },
+        function () { msg('ok', '✅ Foto modelo salva. A IA já vai comparar as próximas fotos dessa tarefa.'); carregarPainel(); },
+        function (e) { b.disabled = false; b.textContent = '📷 Tirar foto modelo'; msg('erro', 'Não salvou: ' + e.message); });
+    });
+  };
+
+  try { var tl = localStorage.getItem('pjTela'); if (tl && tl !== 'telaProducao') abrirTela(tl); } catch (e) {}
 </script>
 </body>
 </html>
