@@ -286,6 +286,15 @@
       })
       .catch(function (e) { falha(new Error('sem conexão (' + e.message + ')')); });
   }
+  // Mostra na hora o último resultado guardado no celular e atualiza por trás (deixa o app instantâneo).
+  function apiRapido(acao, corpo, ok, falha) {
+    var k = 'pjc_' + acao + '_' + ((typeof SESS !== 'undefined' && SESS && SESS.usuario) ? SESS.usuario.id : '');
+    var tinha = false;
+    try { var c = localStorage.getItem(k); if (c) { tinha = true; ok(JSON.parse(c), true); } } catch (e) {}
+    api(acao, corpo, function (d) { try { localStorage.setItem(k, JSON.stringify(d)); } catch (e) {} ok(d, false); },
+      function (e) { if (tinha) msg('info', 'Mostrando o último dado salvo (sem conexão agora).'); else falha(e); });
+    return tinha;
+  }
   var estado = { tipo: null, fotoUrl: '', lendo: false, motivo: '', fotoPerdaUrl: '', enviandoPerda: false };
 
   function el(id) { return document.getElementById(id); }
@@ -506,7 +515,7 @@
     el('usrMods').innerHTML = Object.keys(NOME_MOD).map(function (m) { return '<button type="button" data-mod="' + m + '">' + NOME_MOD[m] + '</button>'; }).join('');
     Array.prototype.forEach.call(el('usrMods').children, function (b) { b.onclick = function () { b.classList.toggle('on'); }; });
     usrNovo();
-    api('acessoUsuarios', {}, function (r) {
+    apiRapido('acessoUsuarios', {}, function (r) {
       usr.lista = r.usuarios;
       el('usrLista').innerHTML = '<div class="card"><div class="lab">👥 Usuários</div>' + r.usuarios.map(function (u, i) {
         return '<div class="rk"><span>' + (u.ativo ? '' : '🚫 ') + esc(u.nome) + (u.admin ? ' <span class="tag c">ADMIN</span>' : '') + '<br><span style="font-size:13px;color:#7a6552">' +
@@ -584,7 +593,7 @@
 
   function carregarChecklist() {
     el('ckLista').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Carregando tarefas...</p>';
-    api('checklistHoje', {}, function (d) { ck.dados = d; desenharChecklist(); },
+    apiRapido('checklistHoje', {}, function (d) { ck.dados = d; desenharChecklist(); },
       function (e) { el('ckLista').innerHTML = ''; msg('erro', 'Não carregou o checklist: ' + e.message); });
   }
 
@@ -680,6 +689,21 @@
     }
     if (ck.fotos[id]) dados.base64 = ck.fotos[id].split(',')[1];
     if (/foto/i.test(t.registro) && !dados.base64) { msg('erro', 'Essa tarefa precisa de foto.'); return; }
+    if (!dados.base64) {
+      // Sem foto: marca na hora e salva por trás
+      var antes = { feito: t.feito, andamento: t.andamento, atrasada: t.atrasada };
+      var agora = new Date(); var hh = ('0' + agora.getHours()).slice(-2) + ':' + ('0' + agora.getMinutes()).slice(-2);
+      t.feito = { pessoa: nome, hora: hh, status: (t.prazo && hh > t.prazo) ? 'Atrasado' : 'No prazo', valor: dados.valor || '', fora: false, ia: '', iaObs: '', inicio: '', duracao: '' };
+      t.andamento = null; t.atrasada = false; ck.aberta = null; desenharChecklist();
+      msg('ok', '✅ "' + t.tarefa + '" marcada. Salvando...');
+      api('registrarTarefa', { dados: dados }, function (r) {
+        var txt = '✅ "' + t.tarefa + '" salva ' + (r.status === 'Atrasado' ? '(atrasada)' : 'no prazo') + (r.duracao !== '' && r.duracao !== undefined ? ' em ' + r.duracao + ' min' : '') + '.';
+        if (r.fora) txt += ' ⚠️ Temperatura acima do limite!';
+        msg(r.fora ? 'info' : 'ok', txt);
+        carregarChecklist();
+      }, function (e) { t.feito = antes.feito; t.andamento = antes.andamento; t.atrasada = antes.atrasada; desenharChecklist(); msg('erro', 'Não salvou "' + t.tarefa + '": ' + e.message); });
+      return;
+    }
     b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (dados.base64 ? 'Enviando e conferindo a foto...' : 'Salvando...');
     api('registrarTarefa', { dados: dados }, function (r) {
       delete ck.fotos[id]; ck.aberta = null;
@@ -695,7 +719,7 @@
   el('pnAtualizar').onclick = function () { carregarPainel(); };
   function carregarPainel() {
     el('pnConteudo').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Carregando painel...</p>';
-    api('painelChecklist', {}, desenharPainel, function (e) { el('pnConteudo').innerHTML = ''; msg('erro', 'Não carregou o painel: ' + e.message); });
+    apiRapido('painelChecklist', {}, desenharPainel, function (e) { el('pnConteudo').innerHTML = ''; msg('erro', 'Não carregou o painel: ' + e.message); });
   }
   function corNota(n) { return n >= 90 ? 'background:#ebfbee;color:#2b8a3e' : (n >= 70 ? 'background:#fff9db;color:#8a6d00' : 'background:#fff5f5;color:#c92a2a'); }
   function desenharPainel(p) {
@@ -738,7 +762,7 @@
   function cmvIniciar() {
     if (!el('cmvQuem').value) el('cmvQuem').value = (function () { try { return localStorage.getItem('pjNome') || ''; } catch (e) { return ''; } })();
     if (cmv.cfg) { cmvSub(cmv.sub); return; }
-    api('cmvConfig', {}, function (c) {
+    apiRapido('cmvConfig', {}, function (c) {
       cmv.cfg = c;
       el('cmvPagamentos').innerHTML = '';
       c.pagamentos.forEach(function (p) {
@@ -852,7 +876,7 @@
   el('cmvAtualizar').onclick = function () { cmvCarregarPainel(); };
   function cmvCarregarPainel() {
     el('cmvPainel').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Puxando compras e vendas...</p>';
-    api('cmvPainel', {}, cmvDesenharPainel, function (e) { el('cmvPainel').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
+    apiRapido('cmvPainel', {}, cmvDesenharPainel, function (e) { el('cmvPainel').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
   }
   function corCmv(v, meta) { if (v === null || v === undefined) return 'color:#7a6552'; return v <= meta - 3 ? 'color:#2b8a3e' : (v <= meta ? 'color:#8a6d00' : 'color:#c92a2a'); }
   function cmvDesenharPainel(p) {
@@ -909,7 +933,7 @@
   }
   function finCarregar() {
     el('finConteudo').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Puxando contas e o que vai cair do Suitable...</p>';
-    api('finPainel', {}, function (d) { fin.dados = d; finCategs(); finDesenhar(); }, function (e) { el('finConteudo').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
+    apiRapido('finPainel', {}, function (d) { fin.dados = d; finCategs(); finDesenhar(); }, function (e) { el('finConteudo').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
   }
   function kpi(t, v, cor) { return '<div class="kpi"><span>' + t + '</span><b style="font-size:19px;' + (cor || '') + '">R$ ' + fmtR(v) + '</b></div>'; }
   function finDesenhar() {
