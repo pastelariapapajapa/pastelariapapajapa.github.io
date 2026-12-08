@@ -381,18 +381,21 @@
       if (t.feito) {
         meta = '✅ ' + esc(t.feito.pessoa) + ' às ' + esc(t.feito.hora) + (t.feito.status === 'Atrasado' ? ' <span class="tag atr">ATRASADO</span>' : ' <span class="tag ok">NO PRAZO</span>');
         if (t.feito.valor !== '') meta += ' · ' + esc(t.feito.valor) + '°C' + (t.feito.fora ? ' <span class="tag atr">ACIMA DO LIMITE</span>' : '');
+        if (t.feito.duracao !== '' && t.feito.duracao !== undefined) meta += ' · ⏱️ ' + esc(t.feito.duracao) + ' min';
         if (t.feito.ia !== '') meta += '<br>🤖 IA: ' + esc(t.feito.ia) + '% · ' + esc(t.feito.iaObs);
       } else {
         meta = (t.prazo ? 'Até ' + esc(t.prazo) : 'Sem prazo') + (t.atrasada ? ' <span class="tag atr">PENDENTE</span>' : '') + (t.responsavel ? ' · ' + esc(t.responsavel) : '');
+        if (t.andamento) meta += '<br><b style="color:#7c3aed">⏱️ Em andamento: ' + esc(t.andamento.pessoa) + ' começou às ' + esc(String(t.andamento.inicio).slice(0, 5)) + '</b>';
       }
       var acao = '';
       if (!t.feito) {
         acao = '<div class="acao">';
+        if (!t.andamento) acao += '<button class="btn sec" type="button" data-iniciar="' + t.id + '" style="margin-bottom:8px">▶️ Comecei</button>';
         if (t.observar) acao += '<div class="m" style="margin-bottom:8px">👀 ' + esc(t.observar) + '</div>';
         if (/temp/i.test(t.registro)) acao += '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><input type="number" inputmode="decimal" step="0.1" id="tv_' + t.id + '" placeholder="°C"><span style="font-size:15px">°C</span></div>';
         if (/foto/i.test(t.registro) || /temp/i.test(t.registro)) acao += '<button class="btn sec" type="button" data-foto="' + t.id + '">📷 ' + (/foto/i.test(t.registro) ? 'Tirar foto (obrigatória)' : 'Foto (opcional)') + '</button>' + (ck.fotos[t.id] ? '<img src="' + ck.fotos[t.id] + '">' : '');
         acao += '<input type="text" id="to_' + t.id + '" placeholder="Observação (opcional)" style="margin-top:8px">';
-        acao += '<button class="btn" type="button" data-feito="' + t.id + '" style="margin-top:8px">✓ Marcar como feita</button></div>';
+        acao += '<button class="btn" type="button" data-feito="' + t.id + '" style="margin-top:8px">' + (t.andamento ? '⏹️ Finalizei' : '✓ Marcar como feita') + '</button></div>';
       }
       html += '<div class="' + cls + '" data-id="' + t.id + '"><div class="t">' + esc(t.tarefa) + tags + '</div><div class="m">' + meta + '</div>' + acao + '</div>';
     });
@@ -403,6 +406,7 @@
       };
     });
     Array.prototype.forEach.call(el('ckLista').querySelectorAll('[data-foto]'), function (b) { b.onclick = function () { tirarFotoTarefa(b.dataset.foto); }; });
+    Array.prototype.forEach.call(el('ckLista').querySelectorAll('[data-iniciar]'), function (b) { b.onclick = function () { iniciarTarefa(b.dataset.iniciar, b); }; });
     Array.prototype.forEach.call(el('ckLista').querySelectorAll('[data-feito]'), function (b) { b.onclick = function () { marcarFeita(b.dataset.feito, b); }; });
   }
 
@@ -416,6 +420,18 @@
     var id = fotoAlvo;
     reduzir(f, function (dataUrl) { ck.fotos[id] = dataUrl; desenharChecklist(); });
   };
+
+  function iniciarTarefa(id, b) {
+    var nome = el('ckNome').value.trim();
+    if (!nome) { msg('erro', 'Coloque seu nome lá em cima antes de começar.'); el('ckNome').focus(); return; }
+    var t = ck.dados.tarefas.filter(function (x) { return x.id === id; })[0];
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>Marcando início...';
+    api('registrarTarefa', { dados: { id: id, pessoa: nome, iniciar: true } }, function (r) {
+      ck.aberta = id;
+      msg('ok', '⏱️ "' + t.tarefa + '" começou às ' + r.inicio + '. Quando terminar, toque em Finalizei.');
+      carregarChecklist();
+    }, function (e) { b.disabled = false; b.textContent = '▶️ Comecei'; msg('erro', 'Não marcou: ' + e.message); });
+  }
 
   function marcarFeita(id, b) {
     var nome = el('ckNome').value.trim();
@@ -432,12 +448,12 @@
     b.disabled = true; b.innerHTML = '<span class="spin"></span>' + (dados.base64 ? 'Enviando e conferindo a foto...' : 'Salvando...');
     api('registrarTarefa', { dados: dados }, function (r) {
       delete ck.fotos[id]; ck.aberta = null;
-      var txt = '✅ "' + t.tarefa + '" feita ' + (r.status === 'Atrasado' ? '(atrasada)' : 'no prazo') + '.';
+      var txt = '✅ "' + t.tarefa + '" feita ' + (r.status === 'Atrasado' ? '(atrasada)' : 'no prazo') + (r.duracao !== '' && r.duracao !== undefined ? ' em ' + r.duracao + ' min' : '') + '.';
       if (r.fora) txt += ' ⚠️ Temperatura acima do limite!';
       if (r.ia !== '' && r.ia !== undefined) txt += ' IA: ' + r.ia + '% — ' + r.iaObs;
       msg(r.fora || (r.ia !== '' && Number(r.ia) < 70) ? 'info' : 'ok', txt);
       carregarChecklist();
-    }, function (e) { b.disabled = false; b.textContent = '✓ Marcar como feita'; msg('erro', 'Não salvou: ' + e.message); });
+    }, function (e) { b.disabled = false; b.textContent = t.andamento ? '⏹️ Finalizei' : '✓ Marcar como feita'; msg('erro', 'Não salvou: ' + e.message); });
   }
 
   // ================= PAINEL =================
@@ -455,7 +471,8 @@
     if (p.porSetor && p.porSetor.length) h += '<div class="card" style="margin-top:14px"><div class="lab">🏷️ Por setor (hoje)</div>' + p.porSetor.map(function (s) { var pct = s.total ? Math.round(100 * s.feitas / s.total) : 0; return '<div class="rk"><span>' + esc(s.setor) + ' <span style="color:#7a6552;font-size:13px">· ' + s.feitas + '/' + s.total + ' feitas' + (s.vencidas ? ', <b style="color:#c92a2a">' + s.vencidas + ' vencidas</b>' : '') + '</span></span><span class="nota" style="' + corNota(pct) + '">' + pct + '%</span></div>'; }).join('') + '</div>';
     h += '<div class="card" style="margin-top:14px"><div class="lab">🚨 Alertas</div>' + (p.alertas.length ? p.alertas.map(function (a) { return '<div class="rk">' + esc(a) + '</div>'; }).join('') : '<p class="sub" style="margin:0">Nenhum alerta. 👊</p>') + '</div>';
     h += '<div class="card"><div class="lab">⏰ Pendentes (prazo vencido)</div>' + (pend.length ? pend.map(function (t) { return '<div class="rk"><span>' + (t.critica ? '⛔ ' : '') + esc(t.tarefa) + '</span><span style="color:#c92a2a">' + esc(t.prazo) + '</span></div>'; }).join('') : '<p class="sub" style="margin:0">Nada vencido até agora.</p>') + '</div>';
-    h += '<div class="card"><div class="lab">🏆 Nota da equipe (últimos 7 dias)</div>' + (p.ranking.length ? p.ranking.map(function (r) { return '<div class="rk"><span>' + esc(r.pessoa) + ' <span style="color:#7a6552;font-size:13px">· ' + r.feitas + ' feitas' + (r.atrasadas ? ', ' + r.atrasadas + ' atrasadas' : '') + '</span></span><span class="nota" style="' + corNota(r.nota) + '">' + r.nota + '</span></div>'; }).join('') : '<p class="sub" style="margin:0">Ainda sem registros.</p>') + '<p class="sub" style="margin:10px 0 0;font-size:12px">No prazo = 100 · atrasada = 60 · tarefa crítica pesa em dobro.</p></div>';
+    h += '<div class="card"><div class="lab">⏱️ Tempo médio por tarefa (últimos 7 dias)</div>' + (p.tempoTarefas && p.tempoTarefas.length ? p.tempoTarefas.map(function (x) { return '<div class="rk"><span>' + esc(x.tarefa) + ' <span style="color:#7a6552;font-size:13px">· ' + x.vezes + 'x, máx ' + x.max + ' min</span></span><b>' + x.media + ' min</b></div>'; }).join('') : '<p class="sub" style="margin:0">Ainda sem tempo medido. A equipe aperta ▶️ Comecei e depois ⏹️ Finalizei.</p>') + '</div>';
+    h += '<div class="card"><div class="lab">🏆 Nota da equipe (últimos 7 dias)</div>' + (p.ranking.length ? p.ranking.map(function (r) { return '<div class="rk"><span>' + esc(r.pessoa) + ' <span style="color:#7a6552;font-size:13px">· ' + r.feitas + ' feitas' + (r.atrasadas ? ', ' + r.atrasadas + ' atrasadas' : '') + (r.cronometradas ? ', ⏱️ ' + r.minutos + ' min em ' + r.cronometradas + ' tarefas' : '') + '</span></span><span class="nota" style="' + corNota(r.nota) + '">' + r.nota + '</span></div>'; }).join('') : '<p class="sub" style="margin:0">Ainda sem registros.</p>') + '<p class="sub" style="margin:10px 0 0;font-size:12px">No prazo = 100 · atrasada = 60 · tarefa crítica pesa em dobro.</p></div>';
     h += '<div class="card"><div class="lab">📷 Foto modelo para a IA</div><p class="sub" style="margin:0 0 8px">Tire a foto de como a tarefa deve ficar. A IA compara as fotos da equipe com ela.</p><select id="pnRefTarefa" style="width:100%;padding:12px;border-radius:10px;border:1px solid #e6d3bb;font-size:15px">' +
       p.tarefas.filter(function (t) { return /foto/i.test(t.registro); }).map(function (t) { return '<option value="' + t.id + '">' + (t.temReferencia ? '✔ ' : '') + esc(t.tarefa) + '</option>'; }).join('') +
       '</select><input type="text" id="pnRefObs" placeholder="O que a IA deve observar? (ex.: bancada sem resto de massa)" style="margin-top:8px"><button class="btn sec" id="pnRefBtn" style="margin-top:8px">📷 Tirar foto modelo</button></div>';
