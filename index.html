@@ -376,7 +376,7 @@
       var tags = '';
       if (t.critica) tags += '<span class="tag c">CRÍTICA</span>';
       if (/foto/i.test(t.registro)) tags += '<span class="tag f">📷 FOTO</span>';
-      if (/temp/i.test(t.registro)) tags += '<span class="tag tp">🌡️ até ' + esc(t.limite) + '°C</span>';
+      if (/temp/i.test(t.registro)) tags += '<span class="tag tp">🌡️ ' + (t.limite !== '' ? 'até ' + esc(t.limite) + '°C' : 'anotar °C') + '</span>';
       var meta;
       if (t.feito) {
         meta = '✅ ' + esc(t.feito.pessoa) + ' às ' + esc(t.feito.hora) + (t.feito.status === 'Atrasado' ? ' <span class="tag atr">ATRASADO</span>' : ' <span class="tag ok">NO PRAZO</span>');
