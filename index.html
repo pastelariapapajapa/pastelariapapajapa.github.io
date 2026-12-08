@@ -5,8 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="google" content="notranslate">
 <title>Papa Japa · Produção</title>
-<meta name="theme-color" content="#e8590c">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🥟</text></svg>">
+<meta name="theme-color" content="#260652">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Papa Japa">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <style>
   *{box-sizing:border-box}
   body{margin:0;font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#fff8ef;color:#2b1d12}
@@ -36,6 +42,9 @@
   .hide{display:none}
   .spin{display:inline-block;width:18px;height:18px;border:3px solid #fff;border-top-color:transparent;border-radius:50%;animation:g 1s linear infinite;vertical-align:-3px;margin-right:8px}
   @keyframes g{to{transform:rotate(360deg)}}
+  .topo{background:#260652;margin:-18px -16px 16px;padding:18px 16px 14px;text-align:center;border-radius:0 0 18px 18px}
+  .topo img{width:150px;height:auto;display:block;margin:0 auto}
+  .topo p{color:#f3e8ff;font-size:14px;margin:8px 0 0}
   .motivos{display:grid;grid-template-columns:1fr 1fr;gap:8px}
   .motivos button{padding:12px 6px;border-radius:10px;border:2px solid #f0dfc8;background:#fff;font-size:15px;font-weight:600;color:#2b1d12}
   .motivos button.on{border-color:#c92a2a;background:#fff5f5;color:#c92a2a}
@@ -45,8 +54,10 @@
 </head>
 <body class="notranslate">
 <div class="wrap">
-  <h1>🥟 Papa Japa · Produção</h1>
-  <p class="sub">Tire a foto da folha e mande. A gente lê os números pra você.</p>
+  <div class="topo">
+    <img src="logo.png" alt="Papa Japa">
+    <p>Produção · tire a foto da folha e mande</p>
+  </div>
 
   <div id="msg" class="msg"></div>
 
