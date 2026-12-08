@@ -27,7 +27,7 @@
   .btn{display:block;width:100%;padding:15px;border:0;border-radius:12px;font-size:17px;font-weight:700;background:#e8590c;color:#fff}
   .btn.sec{background:#fff;color:#c2410c;border:2px solid #f3c7a6}
   .btn:disabled{opacity:.5}
-  input[type=text],textarea{width:100%;padding:12px;border:1px solid #e6d3bb;border-radius:10px;font-size:16px;font-family:inherit}
+  input[type=text],input[type=date],textarea{width:100%;padding:12px;border:1px solid #e6d3bb;border-radius:10px;font-size:16px;font-family:inherit}
   #preview{width:100%;border-radius:10px;margin-top:10px;display:none}
   .linha{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f6ead9}
   .linha:last-child{border-bottom:0}
@@ -159,6 +159,47 @@
   <div id="telaPainel" class="hide">
     <div id="pnConteudo"><p class="sub">Carregando painel...</p></div>
     <button class="btn sec" id="pnAtualizar" style="margin-top:10px">↻ Atualizar</button>
+  </div>
+  <div id="telaCmv" class="hide">
+    <div class="chips" id="cmvAbas">
+      <button type="button" data-sub="lancar" class="on">➕ Lançar compra</button>
+      <button type="button" data-sub="painel">📊 CMV e contas</button>
+    </div>
+    <div id="cmvLancar">
+      <div class="card">
+        <div class="lab">1. Foto da nota</div>
+        <input id="cmvArquivo" type="file" accept="image/*,application/pdf" class="hide">
+        <button class="btn" id="cmvBtnFoto" type="button">📷 Foto da nota / cupom</button>
+        <img id="cmvPreview" alt="Nota" style="width:100%;border-radius:10px;margin-top:10px;display:none">
+        <button class="btn sec" id="cmvBtnManual" type="button" style="margin-top:10px">Digitar sem nota</button>
+      </div>
+      <div class="card hide" id="cmvForm">
+        <div class="lab">2. Confira a compra</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <input type="date" id="cmvData">
+          <input type="text" id="cmvNumero" placeholder="Nº da nota">
+        </div>
+        <input type="text" id="cmvFornecedor" placeholder="Fornecedor" style="margin-top:8px">
+        <div class="lab" style="margin-top:14px">Itens</div>
+        <div id="cmvItens"></div>
+        <button class="btn sec" id="cmvAddItem" type="button" style="margin-top:8px">+ Adicionar item</button>
+        <div class="total">Total: R$ <span id="cmvTotal">0,00</span></div>
+        <div id="cmvAvisoTotal" class="sub" style="text-align:right;margin:4px 0 0"></div>
+        <div class="lab" style="margin-top:14px">Pagamento</div>
+        <div class="motivos" id="cmvPagamentos"></div>
+        <div id="cmvBlocoVenc" class="hide" style="margin-top:10px">
+          <div class="lab" style="color:#c2410c">Vencimento do boleto</div>
+          <input type="date" id="cmvVenc">
+        </div>
+        <input type="text" id="cmvQuem" placeholder="Quem está lançando?" style="margin-top:14px">
+        <textarea id="cmvObs" rows="2" placeholder="Observação (opcional)" style="margin-top:8px"></textarea>
+        <button class="btn" id="cmvSalvar" type="button" style="margin-top:14px">Salvar compra</button>
+      </div>
+    </div>
+    <div id="cmvPainelBox" class="hide">
+      <div id="cmvPainel"><p class="sub">Carregando...</p></div>
+      <button class="btn sec" id="cmvAtualizar" type="button" style="margin-top:10px">↻ Atualizar</button>
+    </div>
   </div>
 </div>
 
@@ -341,7 +382,8 @@
   var MENU = [
     { tela: 'telaProducao', hash: 'producao', ic: '📦', nome: 'Produção', desc: 'Contagem, produzido e perdas', sub: 'Produção · tire a foto da folha e mande' },
     { tela: 'telaChecklist', hash: 'checklist', ic: '✅', nome: 'Checklist', desc: 'Tarefas da equipe', sub: 'Checklist da equipe · marque o que fez' },
-    { tela: 'telaPainel', hash: 'painel', ic: '📊', nome: 'Painel', desc: 'Como está o dia (dono)', sub: 'Painel do dono · como está o dia' }
+    { tela: 'telaPainel', hash: 'painel', ic: '📊', nome: 'Painel', desc: 'Como está o dia (dono)', sub: 'Painel do dono · como está o dia' },
+    { tela: 'telaCmv', hash: 'cmv', ic: '💰', nome: 'CMV', desc: 'Compras, boletos e CMV', sub: 'CMV · lance as compras, o resto é automático' }
   ];
   MENU.forEach(function (m) {
     var b = document.createElement('button'); b.type = 'button';
@@ -361,6 +403,7 @@
     window.scrollTo(0, 0);
     if (id === 'telaChecklist') carregarChecklist();
     if (id === 'telaPainel') carregarPainel();
+    if (id === 'telaCmv') cmvIniciar();
   }
   function rotear() {
     var h = (location.hash || '').replace('#', '');
@@ -522,6 +565,165 @@
         function (e) { b.disabled = false; b.textContent = '📷 Tirar foto modelo'; msg('erro', 'Não salvou: ' + e.message); });
     });
   };
+
+  // ================= CMV =================
+  var cmv = { cfg: null, itens: [], pagamento: '', base64: '', mime: '', sub: 'lancar' };
+  function fmtR(n) { return (Number(n) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function numBR(v) { var s = String(v == null ? '' : v).trim(); if (s.indexOf(',') >= 0) s = s.replace(/\./g, '').replace(',', '.'); var n = Number(s); return isNaN(n) ? 0 : n; }
+  function hojeISO() { var d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); }
+  function dBR(iso) { return iso ? String(iso).slice(8, 10) + '/' + String(iso).slice(5, 7) : ''; }
+
+  function cmvIniciar() {
+    if (!el('cmvQuem').value) el('cmvQuem').value = (function () { try { return localStorage.getItem('pjNome') || ''; } catch (e) { return ''; } })();
+    if (cmv.cfg) { cmvSub(cmv.sub); return; }
+    api('cmvConfig', {}, function (c) {
+      cmv.cfg = c;
+      el('cmvPagamentos').innerHTML = '';
+      c.pagamentos.forEach(function (p) {
+        var b = document.createElement('button'); b.type = 'button'; b.textContent = p;
+        b.onclick = function () { cmv.pagamento = p; cmvDesenharPag(); };
+        el('cmvPagamentos').appendChild(b);
+      });
+      cmvSub(cmv.sub);
+    }, function (e) { msg('erro', 'Não carregou o CMV: ' + e.message); });
+  }
+  function cmvDesenharPag() {
+    Array.prototype.forEach.call(el('cmvPagamentos').children, function (b) { b.classList.toggle('on', b.textContent === cmv.pagamento); });
+    el('cmvBlocoVenc').classList.toggle('hide', cmv.pagamento !== 'Boleto');
+  }
+  function cmvSub(s) {
+    cmv.sub = s;
+    Array.prototype.forEach.call(el('cmvAbas').children, function (b) { b.classList.toggle('on', b.dataset.sub === s); });
+    el('cmvLancar').classList.toggle('hide', s !== 'lancar');
+    el('cmvPainelBox').classList.toggle('hide', s !== 'painel');
+    if (s === 'painel') cmvCarregarPainel();
+  }
+  Array.prototype.forEach.call(el('cmvAbas').children, function (b) { b.onclick = function () { cmvSub(b.dataset.sub); }; });
+
+  function cmvNovoForm(d) {
+    d = d || {};
+    el('cmvForm').classList.remove('hide');
+    el('cmvData').value = d.data || hojeISO();
+    el('cmvNumero').value = d.numero || '';
+    el('cmvFornecedor').value = d.fornecedor || '';
+    cmv.itens = (d.itens && d.itens.length ? d.itens : [{ item: '', categoria: 'Outros insumos', qtd: '', unidade: '', preco: '', total: '' }]).map(function (i) { return i; });
+    cmv.pagamento = d.pagamento || '';
+    el('cmvVenc').value = d.vencimento || '';
+    cmv.totalNota = d.total || 0;
+    cmvDesenharPag();
+    cmvDesenharItens();
+    el('cmvForm').scrollIntoView({ behavior: 'smooth' });
+  }
+  function cmvDesenharItens() {
+    var cats = cmv.cfg ? cmv.cfg.categorias : [];
+    el('cmvItens').innerHTML = cmv.itens.map(function (it, i) {
+      return '<div style="border:1px solid #f0dfc8;border-radius:10px;padding:10px;margin-bottom:8px">' +
+        '<div style="display:flex;gap:6px"><input type="text" data-i="' + i + '" data-c="item" value="' + esc(it.item) + '" placeholder="Item (ex.: Queijo mussarela)">' +
+        '<button type="button" data-del="' + i + '" style="border:0;background:#fff5f5;color:#c92a2a;border-radius:10px;padding:0 12px;font-size:18px">✕</button></div>' +
+        '<select data-i="' + i + '" data-c="categoria" style="width:100%;margin-top:6px;padding:10px;border-radius:10px;border:1px solid #e6d3bb;font-size:15px">' +
+        cats.map(function (c) { return '<option' + (c === it.categoria ? ' selected' : '') + '>' + esc(c) + (cmv.cfg.tipos[c] === 'Despesa' ? ' (despesa)' : '') + '</option>'; }).join('') + '</select>' +
+        '<div style="display:grid;grid-template-columns:1fr 1fr 1.2fr 1.3fr;gap:6px;margin-top:6px">' +
+        '<input type="text" inputmode="decimal" data-i="' + i + '" data-c="qtd" value="' + esc(it.qtd) + '" placeholder="Qtd">' +
+        '<input type="text" data-i="' + i + '" data-c="unidade" value="' + esc(it.unidade) + '" placeholder="Un">' +
+        '<input type="text" inputmode="decimal" data-i="' + i + '" data-c="preco" value="' + esc(it.preco) + '" placeholder="R$ unit.">' +
+        '<input type="text" inputmode="decimal" data-i="' + i + '" data-c="total" value="' + esc(it.total) + '" placeholder="R$ total"></div></div>';
+    }).join('');
+    Array.prototype.forEach.call(el('cmvItens').querySelectorAll('[data-c]'), function (inp) {
+      inp.oninput = inp.onchange = function () {
+        var it = cmv.itens[Number(inp.dataset.i)], c = inp.dataset.c;
+        it[c] = c === 'categoria' ? inp.value.replace(' (despesa)', '') : inp.value;
+        if ((c === 'qtd' || c === 'preco') && numBR(it.qtd) && numBR(it.preco)) {
+          it.total = (Math.round(numBR(it.qtd) * numBR(it.preco) * 100) / 100).toString().replace('.', ',');
+          var t = el('cmvItens').querySelector('[data-i="' + inp.dataset.i + '"][data-c="total"]'); if (t) t.value = it.total;
+        }
+        cmvTotal();
+      };
+    });
+    Array.prototype.forEach.call(el('cmvItens').querySelectorAll('[data-del]'), function (b) {
+      b.onclick = function () { cmv.itens.splice(Number(b.dataset.del), 1); if (!cmv.itens.length) cmv.itens.push({ item: '', categoria: 'Outros insumos' }); cmvDesenharItens(); };
+    });
+    cmvTotal();
+  }
+  function cmvTotal() {
+    var t = cmv.itens.reduce(function (s, i) { return s + numBR(i.total); }, 0);
+    el('cmvTotal').textContent = fmtR(t);
+    el('cmvAvisoTotal').textContent = cmv.totalNota && Math.abs(cmv.totalNota - t) > 0.05 ? '⚠️ A nota diz R$ ' + fmtR(cmv.totalNota) + ' (pode ter frete/desconto). Confira os itens.' : '';
+  }
+  el('cmvAddItem').onclick = function () { cmv.itens.push({ item: '', categoria: 'Outros insumos', qtd: '', unidade: '', preco: '', total: '' }); cmvDesenharItens(); };
+  el('cmvBtnManual').onclick = function () { cmv.base64 = ''; cmv.mime = ''; el('cmvPreview').style.display = 'none'; cmvNovoForm({}); };
+  el('cmvBtnFoto').onclick = function () { el('cmvArquivo').value = ''; el('cmvArquivo').click(); };
+  el('cmvArquivo').onchange = function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    function ler(dataUrl, mime) {
+      cmv.base64 = dataUrl.split(',')[1]; cmv.mime = mime;
+      if (/image/.test(mime)) { el('cmvPreview').src = dataUrl; el('cmvPreview').style.display = 'block'; } else el('cmvPreview').style.display = 'none';
+      var b = el('cmvBtnFoto'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Lendo a nota...';
+      api('cmvLerNota', { base64: cmv.base64, mime: mime }, function (d) {
+        b.disabled = false; b.textContent = '📷 Foto de outra nota';
+        d.itens = d.itens.map(function (i) { return { item: i.item, categoria: i.categoria, qtd: String(i.qtd || '').replace('.', ','), unidade: i.unidade, preco: String(i.preco || '').replace('.', ','), total: String(i.total || '').replace('.', ',') }; });
+        cmvNovoForm(d);
+        msg('info', '🤖 Li ' + d.itens.length + ' itens. Confira tudo e escolha o pagamento antes de salvar.');
+      }, function (e) { b.disabled = false; b.textContent = '📷 Foto da nota / cupom'; msg('erro', 'Não consegui ler: ' + e.message + '. Pode digitar.'); cmvNovoForm({}); });
+    }
+    if (/pdf/.test(f.type)) { var r = new FileReader(); r.onload = function () { ler(r.result, 'application/pdf'); }; r.readAsDataURL(f); }
+    else reduzir(f, function (u) { ler(u, 'image/jpeg'); });
+  };
+  el('cmvSalvar').onclick = function () {
+    var b = this;
+    var dados = { data: el('cmvData').value, numero: el('cmvNumero').value, fornecedor: el('cmvFornecedor').value, pagamento: cmv.pagamento,
+      vencimento: el('cmvVenc').value, quem: el('cmvQuem').value, obs: el('cmvObs').value, base64: cmv.base64, mime: cmv.mime,
+      itens: cmv.itens.map(function (i) { return { item: i.item, categoria: i.categoria, qtd: numBR(i.qtd), unidade: i.unidade, preco: numBR(i.preco), total: numBR(i.total) }; }) };
+    if (!dados.fornecedor.trim()) { msg('erro', 'Coloque o fornecedor.'); return; }
+    if (!dados.pagamento) { msg('erro', 'Escolha a forma de pagamento.'); return; }
+    if (dados.pagamento === 'Boleto' && !dados.vencimento) { msg('erro', 'Coloque o vencimento do boleto.'); return; }
+    if (!dados.quem.trim()) { msg('erro', 'Coloque quem está lançando.'); return; }
+    try { localStorage.setItem('pjNome', dados.quem.trim()); } catch (e) {}
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>Salvando...';
+    api('cmvSalvarCompra', { dados: dados }, function (r) {
+      b.disabled = false; b.textContent = 'Salvar compra';
+      msg('ok', '✅ Compra salva: ' + r.itens + ' itens, R$ ' + fmtR(r.total) + (r.pago === 'Não' ? ' · boleto vai pras contas a pagar.' : '.'));
+      el('cmvForm').classList.add('hide'); el('cmvPreview').style.display = 'none'; el('cmvObs').value = '';
+      cmv.base64 = ''; cmv.itens = []; el('cmvBtnFoto').textContent = '📷 Foto da nota / cupom';
+    }, function (e) { b.disabled = false; b.textContent = 'Salvar compra'; msg('erro', 'Não salvou: ' + e.message); });
+  };
+
+  el('cmvAtualizar').onclick = function () { cmvCarregarPainel(); };
+  function cmvCarregarPainel() {
+    el('cmvPainel').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Puxando compras e vendas...</p>';
+    api('cmvPainel', {}, cmvDesenharPainel, function (e) { el('cmvPainel').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
+  }
+  function corCmv(v, meta) { if (v === null || v === undefined) return 'color:#7a6552'; return v <= meta - 3 ? 'color:#2b8a3e' : (v <= meta ? 'color:#8a6d00' : 'color:#c92a2a'); }
+  function cmvDesenharPainel(p) {
+    var h = '';
+    if (p.semChaveSuitable) h += '<div class="msg info" style="display:block">🔑 Falta conectar o Suitable pra puxar as vendas. Por enquanto aparecem só as compras.</div>';
+    if (p.erroVendas) h += '<div class="msg erro" style="display:block">Vendas: ' + esc(p.erroVendas) + '</div>';
+    h += '<div class="kpis" style="grid-template-columns:1fr 1fr">' + p.periodos.map(function (x) {
+      return '<div class="kpi"><span>' + esc(x.nome) + '</span><b style="' + corCmv(x.cmv, p.meta) + '">' + (x.cmv === null ? '—' : String(x.cmv).replace('.', ',') + '%') + '</b>' +
+        '<span>Compras R$ ' + fmtR(x.compras) + '<br>Vendas ' + (x.faturamento === null ? '—' : 'R$ ' + fmtR(x.faturamento)) + '</span></div>';
+    }).join('') + '</div><p class="sub" style="font-size:12px;margin:6px 0 14px">CMV = compras de insumo ÷ vendas do Suitable · meta ' + p.meta + '% (verde abaixo de ' + (p.meta - 3) + '%, amarelo até ' + p.meta + '%, vermelho acima).</p>';
+    h += '<div class="card"><div class="lab">🧾 Contas a pagar (boletos)</div>' + (p.aPagar.length ? p.aPagar.map(function (n) {
+      return '<div class="rk"><span>' + (n.vencido ? '🔴 ' : (n.proximo ? '🟡 ' : '')) + esc(n.fornecedor) + (n.numero ? ' · NF ' + esc(n.numero) : '') +
+        '<br><span style="font-size:13px;color:' + (n.vencido ? '#c92a2a' : '#7a6552') + '">vence ' + dBR(n.vencimento) + (n.vencido ? ' (VENCIDO)' : '') + '</span></span>' +
+        '<span style="text-align:right"><b>R$ ' + fmtR(n.total) + '</b><br><button type="button" data-pago="' + n.id + '" style="margin-top:4px;border:1px solid #b2f2bb;background:#ebfbee;color:#2b8a3e;border-radius:8px;padding:4px 10px;font-weight:700">✓ Paguei</button></span></div>';
+    }).join('') : '<p class="sub" style="margin:0">Nenhum boleto em aberto. 👊</p>') + '</div>';
+    if (p.subiram.length) h += '<div class="card"><div class="lab">📈 Preços que subiram</div>' + p.subiram.map(function (s) {
+      return '<div class="rk"><span>' + esc(s.item) + ' <span style="font-size:13px;color:#7a6552">· ' + esc(s.fornecedor) + ' · ' + dBR(s.data) + '</span><br><span style="font-size:13px;color:#7a6552">R$ ' + fmtR(s.antes) + ' → R$ ' + fmtR(s.agora) + (s.unidade ? '/' + esc(s.unidade) : '') + '</span></span><b style="color:#c92a2a">+' + s.pct + '%</b></div>';
+    }).join('') + '</div>';
+    function lista(t, arr) { return '<div class="card"><div class="lab">' + t + '</div>' + (arr.length ? arr.map(function (x) { return '<div class="rk"><span>' + esc(x.nome) + '</span><b>R$ ' + fmtR(x.total) + '</b></div>'; }).join('') : '<p class="sub" style="margin:0">Sem compras este mês.</p>') + '</div>'; }
+    h += lista('🏷️ Compras do mês por categoria', p.categorias);
+    h += lista('🚚 Compras do mês por fornecedor', p.fornecedores);
+    h += '<div class="card"><div class="lab">🕓 Últimas compras</div>' + (p.ultimas.length ? p.ultimas.map(function (n) {
+      return '<div class="rk"><span>' + dBR(n.data) + ' · ' + esc(n.fornecedor) + '<br><span style="font-size:13px;color:#7a6552">' + n.itens + ' itens · ' + esc(n.pagamento) + (n.pagamento === 'Boleto' ? (n.pago ? ' (pago)' : ' vence ' + dBR(n.vencimento)) : '') + ' · ' + esc(n.quem) + (n.foto ? ' · <a href="' + esc(n.foto) + '" target="_blank">nota</a>' : '') + '</span></span><b>R$ ' + fmtR(n.total) + '</b></div>';
+    }).join('') : '<p class="sub" style="margin:0">Nenhuma compra lançada ainda.</p>') + '</div>';
+    el('cmvPainel').innerHTML = h;
+    Array.prototype.forEach.call(el('cmvPainel').querySelectorAll('[data-pago]'), function (b) {
+      b.onclick = function () {
+        b.disabled = true; b.textContent = '...';
+        api('cmvMarcarPago', { id: b.dataset.pago }, function () { msg('ok', '✅ Boleto marcado como pago.'); cmvCarregarPainel(); },
+          function (e) { b.disabled = false; b.textContent = '✓ Paguei'; msg('erro', e.message); });
+      };
+    });
+  }
 
   rotear();
 </script>
