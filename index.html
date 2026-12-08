@@ -75,6 +75,15 @@
   .kpis{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
   .kpi{background:#fff;border:1px solid #f0dfc8;border-radius:12px;padding:12px;text-align:center}
   .kpi b{display:block;font-size:24px;color:#260652}.kpi span{font-size:12px;color:#7a6552}
+  .menu{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px}
+  .menu button{background:#fff;border:2px solid #e9d8f5;border-radius:18px;padding:22px 10px 18px;text-align:center;color:#260652;box-shadow:0 2px 0 #e9d8f5}
+  .menu button:active{transform:translateY(2px);box-shadow:none}
+  .menu .ic{font-size:40px;display:block;line-height:1}
+  .menu b{display:block;font-size:18px;margin-top:10px}
+  .menu small{display:block;font-size:12px;color:#7a6552;margin-top:4px}
+  .voltar{display:flex;align-items:center;gap:10px;margin:-4px 0 14px;position:sticky;top:0;z-index:5;background:#fff8ef;padding:6px 0}
+  .voltar button{padding:10px 14px;border-radius:12px;border:2px solid #e9d8f5;background:#fff;font-size:15px;font-weight:700;color:#260652}
+  .voltar span{font-size:17px;font-weight:800;color:#260652}
   .rk{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f6ead9;font-size:15px}
   .nota{font-weight:800;padding:2px 10px;border-radius:10px}
 </style>
@@ -83,18 +92,21 @@
 <div class="wrap">
   <div class="topo">
     <img src="logo.png" alt="Papa Japa">
-    <p id="subtitulo">Produção · tire a foto da folha e mande</p>
+    <p id="subtitulo">Escolha o que você quer fazer</p>
   </div>
 
-  <div class="abas" id="abas">
-    <button data-tela="telaProducao" class="on">📦 Produção</button>
-    <button data-tela="telaChecklist">✅ Checklist</button>
-    <button data-tela="telaPainel">📊 Painel</button>
+  <div id="telaInicio">
+    <div class="menu" id="menu"></div>
+  </div>
+
+  <div class="voltar hide" id="barraVoltar">
+    <button type="button" id="btnInicio">← Início</button>
+    <span id="tituloTela"></span>
   </div>
 
   <div id="msg" class="msg"></div>
 
-  <div id="telaProducao">
+  <div id="telaProducao" class="hide">
   <div class="card">
     <div class="lab">1. O que é?</div>
     <div class="tipos" id="tipos"></div>
@@ -325,19 +337,37 @@
   };
 
   // ================= NAVEGAÇÃO =================
-  var SUBT = { telaProducao: 'Produção · tire a foto da folha e mande', telaChecklist: 'Checklist da equipe · marque o que fez', telaPainel: 'Painel do dono · como está o dia' };
-  Array.prototype.forEach.call(el('abas').children, function (b) {
-    b.onclick = function () { abrirTela(b.dataset.tela); };
+  // Botões da tela inicial. Para um módulo novo: crie a <div id="telaX" class="hide"> e adicione uma linha aqui.
+  var MENU = [
+    { tela: 'telaProducao', hash: 'producao', ic: '📦', nome: 'Produção', desc: 'Contagem, produzido e perdas', sub: 'Produção · tire a foto da folha e mande' },
+    { tela: 'telaChecklist', hash: 'checklist', ic: '✅', nome: 'Checklist', desc: 'Tarefas da equipe', sub: 'Checklist da equipe · marque o que fez' },
+    { tela: 'telaPainel', hash: 'painel', ic: '📊', nome: 'Painel', desc: 'Como está o dia (dono)', sub: 'Painel do dono · como está o dia' }
+  ];
+  MENU.forEach(function (m) {
+    var b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = '<span class="ic">' + m.ic + '</span><b>' + m.nome + '</b><small>' + m.desc + '</small>';
+    b.onclick = function () { location.hash = m.hash; };
+    el('menu').appendChild(b);
   });
+  el('btnInicio').onclick = function () { location.hash = ''; };
   function abrirTela(id) {
-    ['telaProducao', 'telaChecklist', 'telaPainel'].forEach(function (t) { el(t).classList.toggle('hide', t !== id); });
-    Array.prototype.forEach.call(el('abas').children, function (b) { b.classList.toggle('on', b.dataset.tela === id); });
-    el('subtitulo').textContent = SUBT[id];
+    var m = MENU.filter(function (x) { return x.tela === id; })[0];
+    if (!m) id = 'telaInicio';
+    ['telaInicio'].concat(MENU.map(function (x) { return x.tela; })).forEach(function (t) { el(t).classList.toggle('hide', t !== id); });
+    el('barraVoltar').classList.toggle('hide', !m);
+    el('tituloTela').textContent = m ? m.ic + ' ' + m.nome : '';
+    el('subtitulo').textContent = m ? m.sub : 'Escolha o que você quer fazer';
     msg('', '');
-    try { localStorage.setItem('pjTela', id); } catch (e) {}
+    window.scrollTo(0, 0);
     if (id === 'telaChecklist') carregarChecklist();
     if (id === 'telaPainel') carregarPainel();
   }
+  function rotear() {
+    var h = (location.hash || '').replace('#', '');
+    var m = MENU.filter(function (x) { return x.hash === h; })[0];
+    abrirTela(m ? m.tela : 'telaInicio');
+  }
+  window.addEventListener('hashchange', rotear);
 
   // ================= CHECKLIST =================
   var ck = { dados: null, setor: 'Todos', aberta: null, fotos: {} };
@@ -493,7 +523,7 @@
     });
   };
 
-  try { var tl = localStorage.getItem('pjTela'); if (tl && tl !== 'telaProducao') abrirTela(tl); } catch (e) {}
+  rotear();
 </script>
 </body>
 </html>
