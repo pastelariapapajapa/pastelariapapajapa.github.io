@@ -201,6 +201,39 @@
       <button class="btn sec" id="cmvAtualizar" type="button" style="margin-top:10px">↻ Atualizar</button>
     </div>
   </div>
+  <div id="telaFin" class="hide">
+    <div class="chips" id="finAbas">
+      <button type="button" data-sub="pagar" class="on">💸 A pagar</button>
+      <button type="button" data-sub="receber">💰 A receber</button>
+      <button type="button" data-sub="concil">🏦 Conciliação</button>
+      <button type="button" data-sub="lancar">➕ Lançar conta</button>
+    </div>
+    <div id="finConteudo"><p class="sub">Carregando...</p></div>
+    <div id="finLancar" class="hide">
+      <div class="card">
+        <div class="lab">Nova conta</div>
+        <div class="tipos" id="finTipo" style="grid-template-columns:1fr 1fr">
+          <button type="button" data-t="Pagar" class="on">💸 A pagar</button>
+          <button type="button" data-t="Receber">💰 A receber</button>
+        </div>
+        <input type="text" id="finDesc" placeholder="Descrição (ex.: Aluguel dezembro, Fiado João)" style="margin-top:10px">
+        <select id="finCateg" style="width:100%;margin-top:8px;padding:12px;border-radius:10px;border:1px solid #e6d3bb;font-size:16px"></select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <input type="text" inputmode="decimal" id="finValor" placeholder="Valor R$">
+          <input type="date" id="finVenc">
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+          <input type="text" id="finForma" placeholder="Forma (boleto, pix...)">
+          <input type="text" inputmode="numeric" id="finParcelas" placeholder="Repetir (meses)" value="1">
+        </div>
+        <input type="text" id="finQuem" placeholder="Quem está lançando?" style="margin-top:8px">
+        <textarea id="finObs" rows="2" placeholder="Observação (opcional)" style="margin-top:8px"></textarea>
+        <button class="btn" id="finSalvar" type="button" style="margin-top:12px">Salvar conta</button>
+        <p class="sub" style="font-size:12px;margin:8px 0 0">Boletos de compra de insumo entram pelo 💰 CMV (com a nota). Aqui é para aluguel, luz, folha, impostos, fiado, Papa Pro etc. "Repetir" cria a mesma conta nos próximos meses.</p>
+      </div>
+    </div>
+    <button class="btn sec" id="finAtualizar" type="button" style="margin-top:10px">↻ Atualizar</button>
+  </div>
 </div>
 
 <script>
@@ -383,7 +416,8 @@
     { tela: 'telaProducao', hash: 'producao', ic: '📦', nome: 'Produção', desc: 'Contagem, produzido e perdas', sub: 'Produção · tire a foto da folha e mande' },
     { tela: 'telaChecklist', hash: 'checklist', ic: '✅', nome: 'Checklist', desc: 'Tarefas da equipe', sub: 'Checklist da equipe · marque o que fez' },
     { tela: 'telaPainel', hash: 'painel', ic: '📊', nome: 'Painel', desc: 'Como está o dia (dono)', sub: 'Painel do dono · como está o dia' },
-    { tela: 'telaCmv', hash: 'cmv', ic: '💰', nome: 'CMV', desc: 'Compras, boletos e CMV', sub: 'CMV · lance as compras, o resto é automático' }
+    { tela: 'telaCmv', hash: 'cmv', ic: '💰', nome: 'CMV', desc: 'Compras e CMV', sub: 'CMV · lance as compras, o resto é automático' },
+    { tela: 'telaFin', hash: 'financeiro', ic: '🏦', nome: 'Financeiro', desc: 'Pagar, receber e conciliação', sub: 'Financeiro · contas a pagar, a receber e conciliação' }
   ];
   MENU.forEach(function (m) {
     var b = document.createElement('button'); b.type = 'button';
@@ -404,6 +438,7 @@
     if (id === 'telaChecklist') carregarChecklist();
     if (id === 'telaPainel') carregarPainel();
     if (id === 'telaCmv') cmvIniciar();
+    if (id === 'telaFin') finIniciar();
   }
   function rotear() {
     var h = (location.hash || '').replace('#', '');
@@ -701,11 +736,7 @@
       return '<div class="kpi"><span>' + esc(x.nome) + '</span><b style="' + corCmv(x.cmv, p.meta) + '">' + (x.cmv === null ? '—' : String(x.cmv).replace('.', ',') + '%') + '</b>' +
         '<span>Compras R$ ' + fmtR(x.compras) + '<br>Vendas ' + (x.faturamento === null ? '—' : 'R$ ' + fmtR(x.faturamento)) + '</span></div>';
     }).join('') + '</div><p class="sub" style="font-size:12px;margin:6px 0 14px">CMV = compras de insumo ÷ vendas do Suitable · meta ' + p.meta + '% (verde abaixo de ' + (p.meta - 3) + '%, amarelo até ' + p.meta + '%, vermelho acima).</p>';
-    h += '<div class="card"><div class="lab">🧾 Contas a pagar (boletos)</div>' + (p.aPagar.length ? p.aPagar.map(function (n) {
-      return '<div class="rk"><span>' + (n.vencido ? '🔴 ' : (n.proximo ? '🟡 ' : '')) + esc(n.fornecedor) + (n.numero ? ' · NF ' + esc(n.numero) : '') +
-        '<br><span style="font-size:13px;color:' + (n.vencido ? '#c92a2a' : '#7a6552') + '">vence ' + dBR(n.vencimento) + (n.vencido ? ' (VENCIDO)' : '') + '</span></span>' +
-        '<span style="text-align:right"><b>R$ ' + fmtR(n.total) + '</b><br><button type="button" data-pago="' + n.id + '" style="margin-top:4px;border:1px solid #b2f2bb;background:#ebfbee;color:#2b8a3e;border-radius:8px;padding:4px 10px;font-weight:700">✓ Paguei</button></span></div>';
-    }).join('') : '<p class="sub" style="margin:0">Nenhum boleto em aberto. 👊</p>') + '</div>';
+    if (p.aPagar.length) h += '<div class="card"><div class="lab">🧾 Boletos em aberto</div><div class="rk"><span>' + p.aPagar.length + ' boletos · R$ ' + fmtR(p.aPagar.reduce(function (s, n) { return s + n.total; }, 0)) + '</span><a href="#financeiro" style="font-weight:700;color:#7c3aed">Ver no 🏦 Financeiro →</a></div></div>';
     if (p.subiram.length) h += '<div class="card"><div class="lab">📈 Preços que subiram</div>' + p.subiram.map(function (s) {
       return '<div class="rk"><span>' + esc(s.item) + ' <span style="font-size:13px;color:#7a6552">· ' + esc(s.fornecedor) + ' · ' + dBR(s.data) + '</span><br><span style="font-size:13px;color:#7a6552">R$ ' + fmtR(s.antes) + ' → R$ ' + fmtR(s.agora) + (s.unidade ? '/' + esc(s.unidade) : '') + '</span></span><b style="color:#c92a2a">+' + s.pct + '%</b></div>';
     }).join('') + '</div>';
@@ -724,6 +755,103 @@
       };
     });
   }
+
+  // ================= FINANCEIRO =================
+  var fin = { sub: 'pagar', dados: null, tipo: 'Pagar' };
+  Array.prototype.forEach.call(el('finAbas').children, function (b) { b.onclick = function () { finSub(b.dataset.sub); }; });
+  Array.prototype.forEach.call(el('finTipo').children, function (b) {
+    b.onclick = function () { fin.tipo = b.dataset.t; Array.prototype.forEach.call(el('finTipo').children, function (x) { x.classList.toggle('on', x === b); }); finCategs(); };
+  });
+  el('finAtualizar').onclick = function () { finCarregar(); };
+  function finCategs() {
+    var l = fin.dados ? (fin.tipo === 'Pagar' ? fin.dados.categPagar : fin.dados.categReceber) : ['Outros'];
+    el('finCateg').innerHTML = l.map(function (c) { return '<option>' + esc(c) + '</option>'; }).join('');
+  }
+  function finIniciar() {
+    try { if (!el('finQuem').value) el('finQuem').value = localStorage.getItem('pjNome') || ''; } catch (e) {}
+    if (!el('finVenc').value) el('finVenc').value = hojeISO();
+    finCarregar();
+  }
+  function finSub(s) {
+    fin.sub = s;
+    Array.prototype.forEach.call(el('finAbas').children, function (b) { b.classList.toggle('on', b.dataset.sub === s); });
+    el('finLancar').classList.toggle('hide', s !== 'lancar');
+    el('finConteudo').classList.toggle('hide', s === 'lancar');
+    el('finAtualizar').classList.toggle('hide', s === 'lancar');
+    if (s === 'lancar') finCategs(); else if (fin.dados) finDesenhar();
+  }
+  function finCarregar() {
+    el('finConteudo').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Puxando contas e o que vai cair do Suitable...</p>';
+    api('finPainel', {}, function (d) { fin.dados = d; finCategs(); finDesenhar(); }, function (e) { el('finConteudo').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
+  }
+  function kpi(t, v, cor) { return '<div class="kpi"><span>' + t + '</span><b style="font-size:19px;' + (cor || '') + '">R$ ' + fmtR(v) + '</b></div>'; }
+  function finDesenhar() {
+    var d = fin.dados, h = '';
+    if (d.semChaveSuitable) h += '<div class="msg info" style="display:block">🔑 Suitable não conectado: o "a receber" automático fica vazio.</div>';
+    if (d.erroSuitable) h += '<div class="msg erro" style="display:block">Suitable: ' + esc(d.erroSuitable) + '</div>';
+    if (fin.sub === 'pagar') {
+      var t = d.totPagar;
+      h += '<div class="kpis" style="grid-template-columns:1fr 1fr">' + kpi('Vencido', t.vencido, t.vencido ? 'color:#c92a2a' : '') + kpi('Vence hoje', t.hoje, t.hoje ? 'color:#e8590c' : '') + kpi('Próximos 7 dias', t.semana) + kpi('Próximos 30 dias', t.mes) + '</div>';
+      h += '<div class="card" style="margin-top:14px"><div class="lab">💸 Contas a pagar</div>' + (d.pagar.length ? d.pagar.map(function (p) {
+        return '<div class="rk"><span>' + (p.vencido ? '🔴 ' : (p.hoje ? '🟠 ' : '')) + esc(p.descricao) + '<br><span style="font-size:13px;color:' + (p.vencido ? '#c92a2a' : '#7a6552') + '">vence ' + dBR(p.vencimento) + (p.vencido ? ' (VENCIDO)' : '') + ' · ' + esc(p.categoria) + (p.forma ? ' · ' + esc(p.forma) : '') + '</span></span>' +
+          '<span style="text-align:right;white-space:nowrap"><b>R$ ' + fmtR(p.valor) + '</b><br><button type="button" data-baixa="' + p.id + '" style="margin-top:4px;border:1px solid #b2f2bb;background:#ebfbee;color:#2b8a3e;border-radius:8px;padding:4px 10px;font-weight:700">✓ Paguei</button></span></div>';
+      }).join('') : '<p class="sub" style="margin:0">Nada a pagar em aberto. 👊</p>') + '</div>';
+    } else if (fin.sub === 'receber') {
+      var r = d.totReceber;
+      h += '<div class="kpis" style="grid-template-columns:1fr 1fr 1fr">' + kpi('Cai em 7 dias', r.semana, 'color:#2b8a3e') + kpi('Cai em 35 dias', r.mes, 'color:#2b8a3e') + kpi('Taxas', r.taxasMes, 'color:#c92a2a') + '</div>';
+      if (d.avulsosReceber.length) h += '<div class="card" style="margin-top:14px"><div class="lab">🧾 Fiado / clientes / outros</div>' + d.avulsosReceber.map(function (c) {
+        return '<div class="rk"><span>' + (c.vencido ? '🔴 ' : '') + esc(c.descricao) + '<br><span style="font-size:13px;color:#7a6552">' + dBR(c.vencimento) + ' · ' + esc(c.categoria) + '</span></span><span style="text-align:right;white-space:nowrap"><b>R$ ' + fmtR(c.valor) + '</b><br><button type="button" data-baixa="' + c.id + '" style="margin-top:4px;border:1px solid #b2f2bb;background:#ebfbee;color:#2b8a3e;border-radius:8px;padding:4px 10px;font-weight:700">✓ Recebi</button></span></div>';
+      }).join('') + '</div>';
+      h += '<div class="card" style="margin-top:14px"><div class="lab">💰 Vai cair na conta (maquininha, Pix, iFood, vales)</div>' + (d.receber.length ? d.receber.map(function (x) {
+        return '<div style="padding:8px 0;border-bottom:1px solid #f6ead9"><div class="rk" style="border:0;padding:0"><b>' + (x.data === d.hoje ? 'Hoje' : dBR(x.data)) + '</b><b style="color:#2b8a3e">R$ ' + fmtR(x.liquido) + '</b></div>' +
+          x.itens.map(function (i) { return '<div style="display:flex;justify-content:space-between;font-size:13px;color:#7a6552;margin-top:2px"><span>' + esc(i.forma) + ' → ' + esc(i.conta) + ' (' + i.qtd + ')</span><span>R$ ' + fmtR(i.bruto) + (i.taxa ? ' − ' + fmtR(i.taxa) : '') + '</span></div>'; }).join('') + '</div>';
+      }).join('') : '<p class="sub" style="margin:0">Nada previsto pra cair.</p>') + '<p class="sub" style="font-size:12px;margin:8px 0 0">Datas e taxas vêm da configuração de cada forma de pagamento no Suitable (Dia Recebimento e Taxa).</p></div>';
+    } else if (fin.sub === 'concil') {
+      var pend = d.conciliacao.filter(function (c) { return c.status === 'Pendente'; }).length;
+      h += '<p class="sub" style="margin:0 0 10px">Abra o extrato do banco/app e confira cada dia. Se bateu, toque ✓. Se não, digite quanto caiu de verdade. ' + (pend ? '<b>' + pend + ' pendentes.</b>' : '') + '</p>';
+      h += d.conciliacao.length ? d.conciliacao.map(function (c, i) {
+        var cor = c.status === 'Bateu' ? '#2b8a3e' : (c.status === 'Diferença' ? '#c92a2a' : '#8a6d00');
+        return '<div class="card" style="padding:12px;margin-bottom:8px;border-left:5px solid ' + cor + '"><div class="rk" style="border:0;padding:0"><b>' + dBR(c.data) + ' · ' + esc(c.conta) + '</b><b>R$ ' + fmtR(c.esperado) + '</b></div>' +
+          '<div style="font-size:12px;color:#7a6552;margin-top:2px">' + c.formas.map(esc).join(' · ') + '</div>' +
+          (c.status === 'Pendente' ? '<div style="display:flex;gap:6px;margin-top:8px"><input type="text" inputmode="decimal" id="cc_' + i + '" placeholder="Caiu (se diferente)" style="flex:1;padding:10px;border:1px solid #e6d3bb;border-radius:10px;font-size:15px"><button type="button" data-concil="' + i + '" style="border:0;background:#2b8a3e;color:#fff;border-radius:10px;padding:0 14px;font-weight:700">✓ Conferi</button></div>'
+            : '<div style="font-size:13px;margin-top:6px;color:' + cor + ';font-weight:700">' + (c.status === 'Bateu' ? '✅ Bateu' : '⚠️ Caiu R$ ' + fmtR(c.caiu) + ' (diferença R$ ' + fmtR(c.diferenca) + ')') + ' · ' + esc(c.quem) + '</div>') + '</div>';
+      }).join('') : '<p class="sub">Nada para conciliar nos últimos 14 dias.</p>';
+    }
+    el('finConteudo').innerHTML = h;
+    Array.prototype.forEach.call(el('finConteudo').querySelectorAll('[data-baixa]'), function (b) {
+      b.onclick = function () {
+        var txt = b.textContent; b.disabled = true; b.textContent = '...';
+        api('finBaixar', { id: b.dataset.baixa }, function () { msg('ok', '✅ Baixa feita.'); finCarregar(); }, function (e) { b.disabled = false; b.textContent = txt; msg('erro', e.message); });
+      };
+    });
+    Array.prototype.forEach.call(el('finConteudo').querySelectorAll('[data-concil]'), function (b) {
+      b.onclick = function () {
+        var c = fin.dados.conciliacao[Number(b.dataset.concil)];
+        var quem = ''; try { quem = localStorage.getItem('pjNome') || ''; } catch (e) {}
+        if (!quem) quem = el('finQuem').value;
+        if (!quem) { msg('erro', 'Coloque seu nome em ➕ Lançar conta (campo "Quem") antes de conferir.'); return; }
+        var v = el('cc_' + b.dataset.concil).value;
+        b.disabled = true; b.textContent = '...';
+        api('finConciliar', { dados: { data: c.data, conta: c.conta, esperado: c.esperado, caiu: v === '' ? '' : numBR(v), quem: quem } },
+          function (r) { msg(r.status === 'Bateu' ? 'ok' : 'info', r.status === 'Bateu' ? '✅ Bateu.' : '⚠️ Diferença de R$ ' + fmtR(r.diferenca) + ' registrada.'); finCarregar(); },
+          function (e) { b.disabled = false; b.textContent = '✓ Conferi'; msg('erro', e.message); });
+      };
+    });
+  }
+  el('finSalvar').onclick = function () {
+    var b = this;
+    var dados = { tipo: fin.tipo, descricao: el('finDesc').value, categoria: el('finCateg').value, valor: numBR(el('finValor').value), vencimento: el('finVenc').value,
+      forma: el('finForma').value, parcelas: el('finParcelas').value, quem: el('finQuem').value, obs: el('finObs').value };
+    if (!dados.descricao.trim() || !dados.valor || !dados.vencimento || !dados.quem.trim()) { msg('erro', 'Preencha descrição, valor, vencimento e quem está lançando.'); return; }
+    try { localStorage.setItem('pjNome', dados.quem.trim()); } catch (e) {}
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>Salvando...';
+    api('finSalvarConta', { dados: dados }, function (r) {
+      b.disabled = false; b.textContent = 'Salvar conta';
+      msg('ok', '✅ Conta salva' + (r.parcelas > 1 ? ' (' + r.parcelas + ' meses)' : '') + '.');
+      el('finDesc').value = ''; el('finValor').value = ''; el('finObs').value = ''; el('finParcelas').value = '1';
+      finSub(fin.tipo === 'Pagar' ? 'pagar' : 'receber'); finCarregar();
+    }, function (e) { b.disabled = false; b.textContent = 'Salvar conta'; msg('erro', 'Não salvou: ' + e.message); });
+  };
 
   rotear();
 </script>
