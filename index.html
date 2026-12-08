@@ -95,8 +95,24 @@
     <p id="subtitulo">Escolha o que você quer fazer</p>
   </div>
 
-  <div id="telaInicio">
+  <div id="telaLogin" class="hide">
+    <div class="card">
+      <div id="loginSetup" class="hide">
+        <div class="lab">Primeiro acesso: crie o acesso do dono</div>
+        <p class="sub" style="margin:0 0 10px">Esse usuário vê tudo e libera o acesso da equipe. A senha é só números (4 a 6).</p>
+        <input type="text" id="setNome" placeholder="Seu nome">
+      </div>
+      <div id="loginNormal">
+        <div class="lab">Quem é você?</div>
+        <select id="loginNome" style="width:100%;padding:12px;border-radius:10px;border:1px solid #e6d3bb;font-size:17px"></select>
+      </div>
+      <input type="password" inputmode="numeric" autocomplete="current-password" id="loginPin" placeholder="Senha (só números)" style="width:100%;margin-top:10px;padding:12px;border:1px solid #e6d3bb;border-radius:10px;font-size:20px;letter-spacing:6px;text-align:center">
+      <button class="btn" id="btnEntrar" type="button" style="margin-top:12px">Entrar</button>
+    </div>
+  </div>
+  <div id="telaInicio" class="hide">
     <div class="menu" id="menu"></div>
+    <p class="sub" id="quemSou" style="text-align:center;margin:16px 0 0"></p>
   </div>
 
   <div class="voltar hide" id="barraVoltar">
@@ -234,6 +250,20 @@
     </div>
     <button class="btn sec" id="finAtualizar" type="button" style="margin-top:10px">↻ Atualizar</button>
   </div>
+  <div id="telaUsuarios" class="hide">
+    <div id="usrLista"><p class="sub">Carregando...</p></div>
+    <div class="card" id="usrForm">
+      <div class="lab" id="usrTitulo">Novo usuário</div>
+      <input type="text" id="usrNome" placeholder="Nome (como aparece no login)">
+      <input type="password" inputmode="numeric" id="usrPin" placeholder="Senha (4 a 6 números)" style="width:100%;margin-top:8px;padding:12px;border:1px solid #e6d3bb;border-radius:10px;font-size:16px">
+      <div class="lab" style="margin-top:12px">Pode acessar</div>
+      <div class="motivos" id="usrMods"></div>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:12px;font-size:15px"><input type="checkbox" id="usrAdmin"> Administrador (vê tudo e cuida dos usuários)</label>
+      <label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:15px"><input type="checkbox" id="usrAtivo" checked> Ativo (desmarque para bloquear)</label>
+      <button class="btn" id="usrSalvar" type="button" style="margin-top:12px">Salvar usuário</button>
+      <button class="btn sec hide" id="usrNovo" type="button" style="margin-top:8px">+ Novo usuário</button>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -245,10 +275,15 @@
   // Fala com a planilha (Google Apps Script). Sem login, sem cookies.
   function api(acao, corpo, ok, falha) {
     corpo = corpo || {}; corpo.acao = acao;
+    if (typeof SESS !== 'undefined' && SESS && SESS.token) corpo.token = SESS.token;
     fetch(API, { method: 'POST', credentials: 'omit', redirect: 'follow',
                  headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(corpo) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j.ok) ok(j.dados); else falha(new Error(j.erro || 'erro')); })
+      .then(function (j) {
+        if (j.ok) return ok(j.dados);
+        if (/^ACESSO/.test(j.erro || '') && typeof sair === 'function') return sair('Entre de novo com seu nome e senha.');
+        falha(new Error(j.erro || 'erro'));
+      })
       .catch(function (e) { falha(new Error('sem conexão (' + e.message + ')')); });
   }
   var estado = { tipo: null, fotoUrl: '', lendo: false, motivo: '', fotoPerdaUrl: '', enviandoPerda: false };
@@ -410,24 +445,116 @@
       });
   };
 
+  // ================= ACESSO (login) =================
+  var SESS = (function () { try { return JSON.parse(localStorage.getItem('pjSessao') || 'null'); } catch (e) { return null; } })();
+  var NOME_MOD = { producao: '📦 Produção', checklist: '✅ Checklist', painel: '📊 Painel', cmv: '💰 CMV', financeiro: '🏦 Financeiro' };
+  function salvarSessao(s) { SESS = s; try { if (s) localStorage.setItem('pjSessao', JSON.stringify(s)); else localStorage.removeItem('pjSessao'); } catch (e) {} }
+  function podeVer(m) {
+    if (!SESS || !SESS.usuario) return false;
+    if (m.tela === 'telaUsuarios') return SESS.usuario.admin;
+    return SESS.usuario.admin || SESS.usuario.modulos.indexOf(m.mod) >= 0;
+  }
+  function aplicarUsuario() {
+    var n = SESS && SESS.usuario ? SESS.usuario.nome : '';
+    ['ckNome', 'quem', 'cmvQuem', 'finQuem'].forEach(function (id) { var e = el(id); if (e) { e.value = n; e.readOnly = !!n; } });
+    try { localStorage.setItem('pjNome', n); } catch (e) {}
+    el('menu').innerHTML = '';
+    MENU.filter(podeVer).forEach(function (m) {
+      var b = document.createElement('button'); b.type = 'button';
+      b.innerHTML = '<span class="ic">' + m.ic + '</span><b>' + m.nome + '</b><small>' + m.desc + '</small>';
+      b.onclick = function () { location.hash = m.hash; };
+      el('menu').appendChild(b);
+    });
+    el('quemSou').innerHTML = n ? '👤 ' + esc(n) + (SESS.usuario.admin ? ' (admin)' : '') + ' · <a href="#" id="btnSair" style="color:#7c3aed;font-weight:700">Sair</a>' : '';
+    if (el('btnSair')) el('btnSair').onclick = function (e) { e.preventDefault(); if (SESS) api('acessoSair', {}, function () {}, function () {}); sair(); };
+  }
+  function sair(aviso) { salvarSessao(null); location.hash = ''; mostrarLogin(); if (aviso) msg('info', aviso); }
+  function mostrarLogin() {
+    ['telaInicio', 'barraVoltar'].concat(MENU.map(function (x) { return x.tela; })).forEach(function (t) { el(t).classList.add('hide'); });
+    el('telaLogin').classList.remove('hide');
+    el('subtitulo').textContent = 'Entre com seu nome e senha';
+    el('quemSou').innerHTML = '';
+    el('loginNome').innerHTML = '<option>Carregando...</option>';
+    api('acessoEstado', {}, function (s) {
+      el('loginSetup').classList.toggle('hide', s.temUsuarios);
+      el('loginNormal').classList.toggle('hide', !s.temUsuarios);
+      el('btnEntrar').textContent = s.temUsuarios ? 'Entrar' : 'Criar e entrar';
+      el('loginNome').innerHTML = '<option value="">Escolha seu nome</option>' + s.nomes.map(function (n) { return '<option>' + esc(n) + '</option>'; }).join('');
+      var ult = ''; try { ult = localStorage.getItem('pjUltimoNome') || ''; } catch (e) {}
+      if (ult && s.nomes.indexOf(ult) >= 0) el('loginNome').value = ult;
+    }, function (e) { msg('erro', 'Sem conexão: ' + e.message); });
+  }
+  el('btnEntrar').onclick = function () {
+    var b = this, setup = !el('loginSetup').classList.contains('hide');
+    var nome = setup ? el('setNome').value.trim() : el('loginNome').value;
+    var pin = el('loginPin').value.trim();
+    if (!nome) { msg('erro', setup ? 'Coloque seu nome.' : 'Escolha seu nome.'); return; }
+    if (!/^\d{4,6}$/.test(pin)) { msg('erro', 'A senha tem que ter de 4 a 6 números.'); return; }
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>Entrando...';
+    api(setup ? 'acessoSetup' : 'acessoLogin', { nome: nome, pin: pin }, function (r) {
+      b.disabled = false; b.textContent = 'Entrar';
+      el('loginPin').value = '';
+      try { localStorage.setItem('pjUltimoNome', r.usuario.nome); } catch (e) {}
+      salvarSessao(r); el('telaLogin').classList.add('hide'); aplicarUsuario(); msg('', ''); rotear();
+    }, function (e) { b.disabled = false; b.textContent = setup ? 'Criar e entrar' : 'Entrar'; msg('erro', e.message); });
+  };
+  el('loginPin').onkeydown = function (e) { if (e.key === 'Enter') el('btnEntrar').click(); };
+
+  // ================= USUÁRIOS (admin) =================
+  var usr = { lista: [], editando: null };
+  function usrIniciar() {
+    el('usrMods').innerHTML = Object.keys(NOME_MOD).map(function (m) { return '<button type="button" data-mod="' + m + '">' + NOME_MOD[m] + '</button>'; }).join('');
+    Array.prototype.forEach.call(el('usrMods').children, function (b) { b.onclick = function () { b.classList.toggle('on'); }; });
+    usrNovo();
+    api('acessoUsuarios', {}, function (r) {
+      usr.lista = r.usuarios;
+      el('usrLista').innerHTML = '<div class="card"><div class="lab">👥 Usuários</div>' + r.usuarios.map(function (u, i) {
+        return '<div class="rk"><span>' + (u.ativo ? '' : '🚫 ') + esc(u.nome) + (u.admin ? ' <span class="tag c">ADMIN</span>' : '') + '<br><span style="font-size:13px;color:#7a6552">' +
+          (u.admin ? 'Tudo' : (u.modulos.map(function (m) { return NOME_MOD[m] || m; }).join(' · ') || 'Nada liberado')) + '</span></span><button type="button" data-ed="' + i + '" style="border:1px solid #e9d8f5;background:#fff;color:#260652;border-radius:8px;padding:6px 12px;font-weight:700">Editar</button></div>';
+      }).join('') + '</div>';
+      Array.prototype.forEach.call(el('usrLista').querySelectorAll('[data-ed]'), function (b) { b.onclick = function () { usrEditar(usr.lista[Number(b.dataset.ed)]); }; });
+    }, function (e) { el('usrLista').innerHTML = ''; msg('erro', e.message); });
+  }
+  function usrNovo() {
+    usr.editando = null; el('usrTitulo').textContent = 'Novo usuário'; el('usrNome').value = ''; el('usrPin').value = '';
+    el('usrPin').placeholder = 'Senha (4 a 6 números)'; el('usrAdmin').checked = false; el('usrAtivo').checked = true; el('usrNovo').classList.add('hide');
+    Array.prototype.forEach.call(el('usrMods').children, function (b) { b.classList.toggle('on', b.dataset.mod === 'checklist'); });
+  }
+  function usrEditar(u) {
+    usr.editando = u; el('usrTitulo').textContent = 'Editar: ' + u.nome; el('usrNome').value = u.nome; el('usrPin').value = '';
+    el('usrPin').placeholder = 'Nova senha (deixe vazio pra manter)'; el('usrAdmin').checked = u.admin; el('usrAtivo').checked = u.ativo; el('usrNovo').classList.remove('hide');
+    Array.prototype.forEach.call(el('usrMods').children, function (b) { b.classList.toggle('on', u.admin || u.modulos.indexOf(b.dataset.mod) >= 0); });
+    el('usrForm').scrollIntoView({ behavior: 'smooth' });
+  }
+  el('usrNovo').onclick = usrNovo;
+  el('usrSalvar').onclick = function () {
+    var b = this;
+    var mods = Array.prototype.filter.call(el('usrMods').children, function (x) { return x.classList.contains('on'); }).map(function (x) { return x.dataset.mod; });
+    var pin = el('usrPin').value.trim();
+    if (pin && !/^\d{4,6}$/.test(pin)) { msg('erro', 'A senha tem que ter de 4 a 6 números.'); return; }
+    if (!usr.editando && !pin) { msg('erro', 'Coloque uma senha para o usuário novo.'); return; }
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>Salvando...';
+    api('acessoSalvarUsuario', { dados: { id: usr.editando ? usr.editando.id : '', nome: el('usrNome').value, pin: pin, admin: el('usrAdmin').checked, ativo: el('usrAtivo').checked, modulos: mods } },
+      function () { b.disabled = false; b.textContent = 'Salvar usuário'; msg('ok', '✅ Usuário salvo.'); usrIniciar(); },
+      function (e) { b.disabled = false; b.textContent = 'Salvar usuário'; msg('erro', e.message); });
+  };
+
   // ================= NAVEGAÇÃO =================
   // Botões da tela inicial. Para um módulo novo: crie a <div id="telaX" class="hide"> e adicione uma linha aqui.
   var MENU = [
-    { tela: 'telaProducao', hash: 'producao', ic: '📦', nome: 'Produção', desc: 'Contagem, produzido e perdas', sub: 'Produção · tire a foto da folha e mande' },
-    { tela: 'telaChecklist', hash: 'checklist', ic: '✅', nome: 'Checklist', desc: 'Tarefas da equipe', sub: 'Checklist da equipe · marque o que fez' },
-    { tela: 'telaPainel', hash: 'painel', ic: '📊', nome: 'Painel', desc: 'Como está o dia (dono)', sub: 'Painel do dono · como está o dia' },
-    { tela: 'telaCmv', hash: 'cmv', ic: '💰', nome: 'CMV', desc: 'Compras e CMV', sub: 'CMV · lance as compras, o resto é automático' },
-    { tela: 'telaFin', hash: 'financeiro', ic: '🏦', nome: 'Financeiro', desc: 'Pagar, receber e conciliação', sub: 'Financeiro · contas a pagar, a receber e conciliação' }
+    { tela: 'telaProducao', hash: 'producao', ic: '📦', nome: 'Produção', desc: 'Contagem, produzido e perdas', sub: 'Produção · tire a foto da folha e mande', mod: 'producao' },
+    { tela: 'telaChecklist', hash: 'checklist', ic: '✅', nome: 'Checklist', desc: 'Tarefas da equipe', sub: 'Checklist da equipe · marque o que fez', mod: 'checklist' },
+    { tela: 'telaPainel', hash: 'painel', ic: '📊', nome: 'Painel', desc: 'Como está o dia (dono)', sub: 'Painel do dono · como está o dia', mod: 'painel' },
+    { tela: 'telaCmv', hash: 'cmv', ic: '💰', nome: 'CMV', desc: 'Compras e CMV', sub: 'CMV · lance as compras, o resto é automático', mod: 'cmv' },
+    { tela: 'telaFin', hash: 'financeiro', ic: '🏦', nome: 'Financeiro', desc: 'Pagar, receber e conciliação', sub: 'Financeiro · contas a pagar, a receber e conciliação', mod: 'financeiro' },
+    { tela: 'telaUsuarios', hash: 'usuarios', ic: '👥', nome: 'Usuários', desc: 'Senhas e acessos', sub: 'Usuários · quem acessa o quê', mod: 'admin' }
   ];
-  MENU.forEach(function (m) {
-    var b = document.createElement('button'); b.type = 'button';
-    b.innerHTML = '<span class="ic">' + m.ic + '</span><b>' + m.nome + '</b><small>' + m.desc + '</small>';
-    b.onclick = function () { location.hash = m.hash; };
-    el('menu').appendChild(b);
-  });
   el('btnInicio').onclick = function () { location.hash = ''; };
   function abrirTela(id) {
+    if (!SESS || !SESS.token) return mostrarLogin();
+    el('telaLogin').classList.add('hide');
     var m = MENU.filter(function (x) { return x.tela === id; })[0];
+    if (m && !podeVer(m)) m = null;
     if (!m) id = 'telaInicio';
     ['telaInicio'].concat(MENU.map(function (x) { return x.tela; })).forEach(function (t) { el(t).classList.toggle('hide', t !== id); });
     el('barraVoltar').classList.toggle('hide', !m);
@@ -439,6 +566,7 @@
     if (id === 'telaPainel') carregarPainel();
     if (id === 'telaCmv') cmvIniciar();
     if (id === 'telaFin') finIniciar();
+    if (id === 'telaUsuarios') usrIniciar();
   }
   function rotear() {
     var h = (location.hash || '').replace('#', '');
@@ -449,8 +577,7 @@
 
   // ================= CHECKLIST =================
   var ck = { dados: null, setor: 'Todos', aberta: null, fotos: {} };
-  try { el('ckNome').value = localStorage.getItem('pjNome') || ''; ck.setor = localStorage.getItem('pjSetor') || 'Todos'; } catch (e) {}
-  el('ckNome').oninput = function () { try { localStorage.setItem('pjNome', this.value.trim()); } catch (e) {} };
+  try { ck.setor = localStorage.getItem('pjSetor') || 'Todos'; } catch (e) {}
   el('ckAtualizar').onclick = function () { carregarChecklist(); };
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -853,7 +980,10 @@
     }, function (e) { b.disabled = false; b.textContent = 'Salvar conta'; msg('erro', 'Não salvou: ' + e.message); });
   };
 
-  rotear();
+  if (SESS && SESS.token) {
+    aplicarUsuario(); rotear();
+    api('acessoEu', {}, function (u) { SESS.usuario = u; salvarSessao(SESS); aplicarUsuario(); rotear(); }, function () {});
+  } else mostrarLogin();
 </script>
 </body>
 </html>
