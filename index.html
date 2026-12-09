@@ -123,6 +123,33 @@
   <div id="msg" class="msg"></div>
 
   <div id="telaProducao" class="hide">
+  <div class="chips" id="prodAbas">
+    <button type="button" data-sub="pastel" class="on">📦 Pastéis</button>
+    <button type="button" data-sub="recheio">🥩 Recheios</button>
+  </div>
+  <div id="prodRecheio" class="hide">
+    <div class="card">
+      <div class="lab">Nova leva de recheio</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <input type="text" id="rcNome" list="rcLista" placeholder="Recheio (ex.: Carne)">
+        <input type="date" id="rcData">
+      </div>
+      <datalist id="rcLista"></datalist>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
+        <label class="sub" style="margin:0;font-size:12px">Entrou cru (kg)<input type="text" inputmode="decimal" id="rcCru" placeholder="ex.: 10"></label>
+        <label class="sub" style="margin:0;font-size:12px">Deu pronto (kg)<input type="text" inputmode="decimal" id="rcPronto" placeholder="ex.: 7,2"></label>
+        <label class="sub" style="margin:0;font-size:12px">Pastéis feitos (un)<input type="text" inputmode="numeric" id="rcPasteis" placeholder="ex.: 120"></label>
+        <label class="sub" style="margin:0;font-size:12px">Sobrou recheio (kg)<input type="text" inputmode="decimal" id="rcSobra" placeholder="0"></label>
+      </div>
+      <div id="rcPrevia" class="sub" style="margin:10px 0 0;font-weight:700;color:#260652"></div>
+      <textarea id="rcObs" rows="2" placeholder="Observação (tempero, fornecedor da carne...)" style="margin-top:8px"></textarea>
+      <button class="btn" id="rcSalvar" type="button" style="margin-top:12px">Salvar leva</button>
+      <p class="sub" style="font-size:12px;margin:8px 0 0">Pese o cru antes de temperar/cozinhar e o pronto depois de esfriar. Se ainda não montou os pastéis, deixe "Pastéis" em branco: o rendimento já fica salvo.</p>
+    </div>
+    <div id="rcPainel"><p class="sub">Carregando...</p></div>
+    <button class="btn sec" id="rcAtualizar" type="button" style="margin-top:10px">↻ Atualizar</button>
+  </div>
+  <div id="prodPastel">
   <div class="card">
     <div class="lab">1. O que é?</div>
     <div class="tipos" id="tipos"></div>
@@ -155,6 +182,7 @@
       <textarea id="obs" rows="2" placeholder="Observação (opcional)"></textarea>
     </div>
     <button class="btn" id="btnSalvar" style="margin-top:14px">Confirmar e salvar</button>
+  </div>
   </div>
   </div>
 
@@ -249,6 +277,10 @@
       </div>
     </div>
     <button class="btn sec" id="finAtualizar" type="button" style="margin-top:10px">↻ Atualizar</button>
+  </div>
+  <div id="telaIfood" class="hide">
+    <div id="ifConteudo"><p class="sub">Carregando...</p></div>
+    <button class="btn sec" id="ifAtualizar" type="button" style="margin-top:10px">↻ Atualizar</button>
   </div>
   <div id="telaUsuarios" class="hide">
     <div id="usrLista"><p class="sub">Carregando...</p></div>
@@ -456,7 +488,7 @@
 
   // ================= ACESSO (login) =================
   var SESS = (function () { try { return JSON.parse(localStorage.getItem('pjSessao') || 'null'); } catch (e) { return null; } })();
-  var NOME_MOD = { producao: '📦 Produção', checklist: '✅ Checklist', painel: '📊 Painel', cmv: '💰 CMV', financeiro: '🏦 Financeiro' };
+  var NOME_MOD = { producao: '📦 Produção', checklist: '✅ Checklist', painel: '📊 Painel', cmv: '💰 CMV', financeiro: '🏦 Financeiro', ifood: '🛵 iFood' };
   function salvarSessao(s) { SESS = s; try { if (s) localStorage.setItem('pjSessao', JSON.stringify(s)); else localStorage.removeItem('pjSessao'); } catch (e) {} }
   function podeVer(m) {
     if (!SESS || !SESS.usuario) return false;
@@ -556,6 +588,7 @@
     { tela: 'telaPainel', hash: 'painel', ic: '📊', nome: 'Painel', desc: 'Como está o dia (dono)', sub: 'Painel do dono · como está o dia', mod: 'painel' },
     { tela: 'telaCmv', hash: 'cmv', ic: '💰', nome: 'CMV', desc: 'Compras e CMV', sub: 'CMV · lance as compras, o resto é automático', mod: 'cmv' },
     { tela: 'telaFin', hash: 'financeiro', ic: '🏦', nome: 'Financeiro', desc: 'Pagar, receber e conciliação', sub: 'Financeiro · contas a pagar, a receber e conciliação', mod: 'financeiro' },
+    { tela: 'telaIfood', hash: 'ifood', ic: '🛵', nome: 'iFood', desc: 'Vendas e repasses', sub: 'iFood · vendas da semana e o que cai na quarta', mod: 'ifood' },
     { tela: 'telaUsuarios', hash: 'usuarios', ic: '👥', nome: 'Usuários', desc: 'Senhas e acessos', sub: 'Usuários · quem acessa o quê', mod: 'admin' }
   ];
   el('btnInicio').onclick = function () { location.hash = ''; };
@@ -576,6 +609,8 @@
     if (id === 'telaCmv') cmvIniciar();
     if (id === 'telaFin') finIniciar();
     if (id === 'telaUsuarios') usrIniciar();
+    if (id === 'telaIfood') ifIniciar();
+    if (id === 'telaProducao' && prod.sub === 'recheio') rcIniciar();
   }
   function rotear() {
     var h = (location.hash || '').replace('#', '');
@@ -1003,6 +1038,128 @@
       finSub(fin.tipo === 'Pagar' ? 'pagar' : 'receber'); finCarregar();
     }, function (e) { b.disabled = false; b.textContent = 'Salvar conta'; msg('erro', 'Não salvou: ' + e.message); });
   };
+
+
+  // ================= PRODUÇÃO: RECHEIOS =================
+  var prod = { sub: 'pastel' }, rc = { dados: null };
+  Array.prototype.forEach.call(el('prodAbas').children, function (b) { b.onclick = function () { prodSub(b.dataset.sub); }; });
+  function prodSub(s) {
+    prod.sub = s;
+    Array.prototype.forEach.call(el('prodAbas').children, function (b) { b.classList.toggle('on', b.dataset.sub === s); });
+    el('prodPastel').classList.toggle('hide', s !== 'pastel');
+    el('prodRecheio').classList.toggle('hide', s !== 'recheio');
+    if (s === 'recheio') rcIniciar();
+  }
+  el('rcAtualizar').onclick = function () { rcCarregar(); };
+  ['rcCru', 'rcPronto', 'rcPasteis', 'rcSobra'].forEach(function (i) { el(i).oninput = rcPrevia; });
+  function rcIniciar() { if (!el('rcData').value) el('rcData').value = hojeISO(); rcCarregar(); }
+  function rcCarregar() {
+    el('rcPainel').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Carregando rendimentos...</p>';
+    apiRapido('recheioPainel', {}, function (d) { rc.dados = d; rcDesenhar(); }, function (e) { el('rcPainel').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
+  }
+  function f1(n) { return (Number(n) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
+  function rcPrevia() {
+    var cru = numBR(el('rcCru').value), pronto = numBR(el('rcPronto').value), pas = numBR(el('rcPasteis').value), sob = numBR(el('rcSobra').value);
+    var t = [];
+    if (cru > 0 && pronto > 0) t.push('Rendimento ' + f1(pronto / cru * 100) + '%');
+    if (pronto > 0 && pas > 0 && sob < pronto) t.push(Math.round((pronto - sob) * 1000 / pas) + ' g por pastel');
+    if (cru > 0 && pronto > 0 && pas > 0 && sob < pronto) t.push(f1(pas / (cru * (pronto - sob) / pronto)) + ' pastéis por kg cru');
+    el('rcPrevia').textContent = t.join(' · ');
+  }
+  function rcDesenhar() {
+    var d = rc.dados, h = '';
+    el('rcLista').innerHTML = d.nomes.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
+    h += '<div class="card"><div class="lab">📊 Rendimento médio (60 dias)</div>' + (d.medias.length ? d.medias.map(function (m) {
+      return '<div class="rk"><span><b>' + esc(m.recheio) + '</b><br><span style="font-size:13px;color:#7a6552">' + m.levas + (m.levas > 1 ? ' levas' : ' leva') + ' · última ' + dBR(m.ultima) +
+        (m.cruPor100 ? ' · 100 pastéis = ' + f1(m.cruPor100) + ' kg cru' : '') + '</span></span><span style="text-align:right;white-space:nowrap"><b>' + f1(m.rend) + '%</b><br><span style="font-size:13px;color:#7a6552">' +
+        (m.gPastel ? m.gPastel + ' g/pastel' : 'sem pastéis') + '</span></span></div>';
+    }).join('') : '<p class="sub" style="margin:0">Ainda não tem leva lançada. Lance a primeira aí em cima. 👊</p>') + '</div>';
+    if (d.medias.some(function (m) { return m.porKg; })) {
+      h += '<div class="card"><div class="lab">🧮 Quanto recheio preciso?</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
+        '<select id="rcCalcR" style="padding:12px;border-radius:10px;border:1px solid #e6d3bb;font-size:16px">' + d.medias.filter(function (m) { return m.porKg; }).map(function (m) { return '<option>' + esc(m.recheio) + '</option>'; }).join('') + '</select>' +
+        '<input type="text" inputmode="numeric" id="rcCalcN" placeholder="Quantos pastéis?"></div><div id="rcCalcRes" style="margin-top:10px;font-weight:700;color:#260652"></div></div>';
+    }
+    if (d.ultimas.length) h += '<div class="card"><div class="lab">🕓 Últimas levas</div>' + d.ultimas.map(function (x) {
+      return '<div class="rk"><span>' + esc(x.recheio) + ' <span style="font-size:13px;color:#7a6552">· ' + dBR(x.data) + ' · ' + esc(x.quem) + '</span><br><span style="font-size:13px;color:#7a6552">' + f1(x.cru) + ' kg cru → ' + f1(x.pronto) + ' kg pronto' +
+        (x.pasteis ? ' → ' + x.pasteis + ' pastéis' : '') + (x.sobra ? ' (sobrou ' + f1(x.sobra) + ' kg)' : '') + '</span></span><span style="text-align:right;white-space:nowrap"><b>' + f1(x.rend) + '%</b><br><span style="font-size:13px;color:#7a6552">' + (x.gPastel ? x.gPastel + ' g' : '') + '</span></span></div>';
+    }).join('') + '</div>';
+    el('rcPainel').innerHTML = h;
+    if (el('rcCalcN')) {
+      var calc = function () {
+        var m = d.medias.filter(function (x) { return x.recheio === el('rcCalcR').value; })[0], n = numBR(el('rcCalcN').value);
+        el('rcCalcRes').textContent = m && n > 0 ? '≈ ' + f1(n / m.porKg) + ' kg de ' + m.recheio + ' cru (' + f1(n * m.gPastel / 1000) + ' kg pronto)' : '';
+      };
+      el('rcCalcN').oninput = calc; el('rcCalcR').onchange = calc;
+    }
+  }
+  el('rcSalvar').onclick = function () {
+    var b = this;
+    var dados = { recheio: el('rcNome').value.trim(), data: el('rcData').value, cru: numBR(el('rcCru').value), pronto: numBR(el('rcPronto').value),
+      pasteis: numBR(el('rcPasteis').value), sobra: numBR(el('rcSobra').value), obs: el('rcObs').value };
+    if (!dados.recheio || !(dados.cru > 0) || !(dados.pronto > 0)) { msg('erro', 'Preencha recheio, quanto entrou cru e quanto deu pronto.'); return; }
+    b.disabled = true; b.innerHTML = '<span class="spin"></span>Salvando...';
+    api('recheioSalvar', { dados: dados }, function (r) {
+      b.disabled = false; b.textContent = 'Salvar leva';
+      msg('ok', '✅ ' + dados.recheio + ': rendeu ' + f1(r.rend) + '%' + (r.gPastel ? ' · ' + r.gPastel + ' g por pastel' : '') + '.');
+      ['rcNome', 'rcCru', 'rcPronto', 'rcPasteis', 'rcSobra', 'rcObs'].forEach(function (i) { el(i).value = ''; }); rcPrevia(); rcCarregar();
+    }, function (e) { b.disabled = false; b.textContent = 'Salvar leva'; msg('erro', 'Não salvou: ' + e.message); });
+  };
+
+  // ================= iFOOD =================
+  var ifd = { dados: null, aberta: null };
+  el('ifAtualizar').onclick = function () { ifCarregar(); };
+  function ifIniciar() { ifCarregar(); }
+  function ifCarregar() {
+    el('ifConteudo').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Puxando as vendas do iFood no Suitable...</p>';
+    apiRapido('ifoodPainel', {}, function (d) { ifd.dados = d; ifDesenhar(); }, function (e) { el('ifConteudo').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
+  }
+  var DSEM = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  function ifDesenhar() {
+    var d = ifd.dados, h = '';
+    if (d.semChave) h += '<div class="msg info" style="display:block">🔑 Suitable não conectado.</div>';
+    if (d.erro) h += '<div class="msg erro" style="display:block">Suitable: ' + esc(d.erro) + '</div>';
+    var at = d.semanas[0], ant = d.semanas[1] || { vendas: 0, pedidos: 0, ticket: 0 };
+    var prox = d.semanas.filter(function (w) { return w.status === 'Previsto'; }).sort(function (a, b) { return a.repasse.localeCompare(b.repasse); })[0];
+    var pend = d.semanas.filter(function (w) { return w.status === 'Conferir'; });
+    function var_(a, b) { if (!b) return ''; var p = Math.round((a - b) / b * 100); return '<br><span style="font-size:11px;font-weight:700;color:' + (p >= 0 ? '#2b8a3e' : '#c92a2a') + '">' + (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p) + '% vs sem. passada</span>'; }
+    h += '<div class="kpis"><div class="kpi"><span>Vendas na semana</span><b style="font-size:18px">R$ ' + fmtR(at.vendas) + '</b>' + var_(at.vendas, ant.vendas) + '</div>' +
+      '<div class="kpi"><span>Pedidos</span><b style="font-size:18px">' + at.pedidos + '</b>' + var_(at.pedidos, ant.pedidos) + '</div>' +
+      '<div class="kpi"><span>Ticket médio</span><b style="font-size:18px">R$ ' + fmtR(at.ticket) + '</b>' + var_(at.ticket, ant.ticket) + '</div></div>';
+    if (prox) h += '<div class="card" style="margin-top:14px;border-left:5px solid #2b8a3e"><div class="lab">💰 Próximo repasse</div><div class="rk" style="border:0;padding:0"><span><b>Quarta ' + dBR(prox.repasse) + '</b><br><span style="font-size:13px;color:#7a6552">vendas de ' + dBR(prox.semana) + ' a ' + dBR(prox.fim) + ': R$ ' + fmtR(prox.vendas) + '</span></span><b style="color:#2b8a3e;font-size:18px">≈ R$ ' + fmtR(prox.previsto) + '</b></div>' +
+      '<p class="sub" style="font-size:12px;margin:6px 0 0">' + (d.taxaBase ? 'Descontando ' + f1(d.taxaMedia) + '% de taxa (média real das últimas ' + d.taxaBase + ' semanas conferidas).' : 'Valor bruto: confira os primeiros repasses aqui embaixo que eu aprendo a taxa real do iFood.') + '</p></div>';
+    if (pend.length) h += '<div class="msg info" style="display:block;margin-top:14px">🔎 ' + pend.length + (pend.length > 1 ? ' repasses para conferir' : ' repasse para conferir') + ': abra o extrato/Portal do Parceiro e digite quanto caiu.</div>';
+    // dias da semana atual
+    var dias = []; for (var i = 0; i < 7; i++) { var dt = new Date(at.semana + 'T12:00:00Z'); dt.setUTCDate(dt.getUTCDate() + i); dias.push(dt.toISOString().slice(0, 10)); }
+    var mx = Math.max.apply(null, dias.map(function (x) { return at.dias[x] ? at.dias[x].valor : 0; }).concat([1]));
+    h += '<div class="card" style="margin-top:14px"><div class="lab">📅 Esta semana, dia a dia</div>' + dias.map(function (x, i) {
+      var v = at.dias[x] || { valor: 0, qtd: 0 }, fut = x > d.hoje;
+      return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px' + (fut ? ';opacity:.4' : '') + '"><span style="width:62px">' + DSEM[(i + 1) % 7] + ' ' + dBR(x) + '</span><div style="flex:1;background:#f1e8fb;border-radius:6px;height:14px;overflow:hidden"><div style="height:100%;width:' + Math.round(v.valor / mx * 100) + '%;background:#ea1d2c"></div></div><span style="width:112px;text-align:right">R$ ' + fmtR(v.valor) + ' <span style="color:#7a6552">(' + v.qtd + ')</span></span></div>';
+    }).join('') + '</div>';
+    // semanas
+    h += '<div class="lab" style="margin-top:6px">🗓️ Semanas e repasses</div>' + d.semanas.map(function (w, i) {
+      var cor = { Conferido: '#2b8a3e', Conferir: '#e8590c', Previsto: '#1864ab', Vendendo: '#7c3aed' }[w.status];
+      var corpo = '';
+      if (w.status === 'Conferido') corpo = '<div style="font-size:13px;margin-top:6px;color:' + (w.pct > 30 ? '#c92a2a' : '#2b8a3e') + ';font-weight:700">✅ Caiu R$ ' + fmtR(w.caiu) + ' · iFood ficou com R$ ' + fmtR(w.taxas) + ' (' + f1(w.pct) + '%) · ' + esc(w.quem) + '</div>';
+      else if (w.status === 'Conferir') corpo = '<div style="display:flex;gap:6px;margin-top:8px"><input type="text" inputmode="decimal" id="ifc_' + i + '" placeholder="Quanto caiu? R$" style="flex:1;padding:10px;border:1px solid #e6d3bb;border-radius:10px;font-size:15px"><button type="button" data-ifc="' + i + '" style="border:0;background:#2b8a3e;color:#fff;border-radius:10px;padding:0 14px;font-weight:700">✓ Conferi</button></div>';
+      else if (w.status === 'Previsto') corpo = '<div style="font-size:13px;margin-top:6px;color:#1864ab">Cai quarta ' + dBR(w.repasse) + (w.previsto !== w.vendas ? ' · previsto ≈ R$ ' + fmtR(w.previsto) : '') + '</div>';
+      else corpo = '<div style="font-size:13px;margin-top:6px;color:#7c3aed">Semana em andamento · repasse quarta ' + dBR(w.repasse) + '</div>';
+      var formas = Object.keys(w.formas).sort(function (a, b) { return w.formas[b] - w.formas[a]; }).map(function (f) { return esc(f) + ' R$ ' + fmtR(w.formas[f]); }).join(' · ');
+      return '<div class="card" style="padding:12px;margin-bottom:8px;border-left:5px solid ' + cor + '"><div class="rk" style="border:0;padding:0"><b>' + dBR(w.semana) + ' a ' + dBR(w.fim) + '</b><b>R$ ' + fmtR(w.vendas) + '</b></div>' +
+        '<div style="font-size:12px;color:#7a6552;margin-top:2px">' + w.pedidos + ' pedidos · ticket R$ ' + fmtR(w.ticket) + (formas ? '<br>' + formas : '') + '</div>' + corpo + '</div>';
+    }).join('');
+    h += '<p class="sub" style="font-size:12px">Vendas = o que entrou na conta "Ifood" do Suitable (data do pedido). Semana de segunda a domingo, repasse na quarta seguinte. O que o iFood desconta (comissão, taxa de pagamento, promoções, entrega) aparece quando você confere o depósito.</p>';
+    el('ifConteudo').innerHTML = h;
+    Array.prototype.forEach.call(el('ifConteudo').querySelectorAll('[data-ifc]'), function (b) {
+      b.onclick = function () {
+        var w = ifd.dados.semanas[Number(b.dataset.ifc)], v = numBR(el('ifc_' + b.dataset.ifc).value);
+        if (!(v > 0)) { msg('erro', 'Digite quanto o iFood depositou desta semana.'); return; }
+        b.disabled = true; b.textContent = '...';
+        api('ifoodConferir', { dados: { semana: w.semana, vendas: w.vendas, pedidos: w.pedidos, repasse: w.repasse, caiu: v } },
+          function (r) { msg('ok', '✅ Conferido. iFood ficou com R$ ' + fmtR(r.taxas) + ' (' + f1(r.pct) + '%).'); ifCarregar(); },
+          function (e) { b.disabled = false; b.textContent = '✓ Conferi'; msg('erro', e.message); });
+      };
+    });
+  }
 
   if (SESS && SESS.token) {
     aplicarUsuario(); rotear();
