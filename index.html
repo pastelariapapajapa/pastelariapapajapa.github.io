@@ -503,6 +503,7 @@
     MENU.filter(podeVer).forEach(function (m) {
       var b = document.createElement('button'); b.type = 'button';
       b.innerHTML = '<span class="ic">' + m.ic + '</span><b>' + m.nome + '</b><small>' + m.desc + '</small>';
+      if (m.cor) { b.style.background = m.cor; b.style.borderColor = m.cor; b.style.color = '#fff'; b.style.boxShadow = '0 2px 0 #b3121f'; b.querySelector('small').style.color = '#ffe3e3'; }
       b.onclick = function () { location.hash = m.hash; };
       el('menu').appendChild(b);
     });
@@ -588,7 +589,7 @@
     { tela: 'telaPainel', hash: 'painel', ic: '📊', nome: 'Painel', desc: 'Como está o dia (dono)', sub: 'Painel do dono · como está o dia', mod: 'painel' },
     { tela: 'telaCmv', hash: 'cmv', ic: '💰', nome: 'CMV', desc: 'Compras e CMV', sub: 'CMV · lance as compras, o resto é automático', mod: 'cmv' },
     { tela: 'telaFin', hash: 'financeiro', ic: '🏦', nome: 'Financeiro', desc: 'Pagar, receber e conciliação', sub: 'Financeiro · contas a pagar, a receber e conciliação', mod: 'financeiro' },
-    { tela: 'telaIfood', hash: 'ifood', ic: '🛵', nome: 'iFood', desc: 'Vendas e repasses', sub: 'iFood · vendas da semana e o que cai na quarta', mod: 'ifood' },
+    { tela: 'telaIfood', hash: 'ifood', ic: '🛵', nome: 'iFood', desc: 'Vendas e repasses', cor: '#ea1d2c', sub: 'iFood · vendas da semana e o que cai na quarta', mod: 'ifood' },
     { tela: 'telaUsuarios', hash: 'usuarios', ic: '👥', nome: 'Usuários', desc: 'Senhas e acessos', sub: 'Usuários · quem acessa o quê', mod: 'admin' }
   ];
   el('btnInicio').onclick = function () { location.hash = ''; };
