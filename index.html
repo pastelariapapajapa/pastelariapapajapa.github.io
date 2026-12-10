@@ -124,8 +124,13 @@
 
   <div id="telaProducao" class="hide">
   <div class="chips" id="prodAbas">
-    <button type="button" data-sub="pastel" class="on">📦 Pastéis</button>
+    <button type="button" data-sub="amanha">📋 Produzir amanhã</button>
+    <button type="button" data-sub="pastel" class="on">📦 Lançar</button>
     <button type="button" data-sub="recheio">🥩 Recheios</button>
+  </div>
+  <div id="prodAmanha" class="hide">
+    <div id="paConteudo"><p class="sub">Carregando...</p></div>
+    <button class="btn sec" id="paAtualizar" type="button" style="margin-top:10px">↻ Recalcular</button>
   </div>
   <div id="prodRecheio" class="hide">
     <div class="card">
@@ -612,6 +617,7 @@
     if (id === 'telaUsuarios') usrIniciar();
     if (id === 'telaIfood') ifIniciar();
     if (id === 'telaProducao' && prod.sub === 'recheio') rcIniciar();
+    if (id === 'telaProducao' && prod.sub === 'amanha') paCarregar();
   }
   function rotear() {
     var h = (location.hash || '').replace('#', '');
@@ -1049,7 +1055,9 @@
     Array.prototype.forEach.call(el('prodAbas').children, function (b) { b.classList.toggle('on', b.dataset.sub === s); });
     el('prodPastel').classList.toggle('hide', s !== 'pastel');
     el('prodRecheio').classList.toggle('hide', s !== 'recheio');
+    el('prodAmanha').classList.toggle('hide', s !== 'amanha');
     if (s === 'recheio') rcIniciar();
+    if (s === 'amanha') paCarregar();
   }
   el('rcAtualizar').onclick = function () { rcCarregar(); };
   ['rcCru', 'rcPronto', 'rcPasteis', 'rcSobra'].forEach(function (i) { el(i).oninput = rcPrevia; });
@@ -1105,6 +1113,33 @@
       ['rcNome', 'rcCru', 'rcPronto', 'rcPasteis', 'rcSobra', 'rcObs'].forEach(function (i) { el(i).value = ''; }); rcPrevia(); rcCarregar();
     }, function (e) { b.disabled = false; b.textContent = 'Salvar leva'; msg('erro', 'Não salvou: ' + e.message); });
   };
+
+  // ================= PRODUÇÃO: QUANTO FAZER AMANHÃ =================
+  el('paAtualizar').onclick = function () { paCarregar(); };
+  var DSEM2 = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  function paCarregar() {
+    el('paConteudo').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Calculando com as vendas do Suitable...</p>';
+    apiRapido('producaoAmanha', {}, function (d) { paDesenhar(d); }, function (e) { el('paConteudo').innerHTML = ''; msg('erro', 'Não calculou: ' + e.message); });
+  }
+  function paDesenhar(d) {
+    if (d.semChave) { el('paConteudo').innerHTML = '<div class="msg info" style="display:block">🔑 Suitable não conectado.</div>'; return; }
+    var dia = DSEM2[new Date(d.amanha + 'T12:00:00').getDay()], h = '';
+    h += '<div class="card" style="text-align:center;background:#260652;color:#fff;border-color:#260652"><div style="font-size:14px;opacity:.85">🥟 Produção para ' + dia + ', ' + dBR(d.amanha) + '</div>' +
+      '<div style="font-size:44px;font-weight:800;line-height:1.1;margin:6px 0">' + (d.tradicionais + d.especiais) + '</div><div style="font-size:14px">pastéis · Tradicionais ' + d.tradicionais + ' + Especiais ' + d.especiais + '</div></div>';
+    h += '<div class="kpis" style="grid-template-columns:1fr 1fr"><div class="kpi"><span>Estoque estimado</span><b>' + d.estoqueTotal + '</b></div><div class="kpi"><span>Vendidos hoje</span><b>' + d.vendidoHoje + '</b></div></div>';
+    if (d.semContagem) h += '<div class="msg info" style="display:block;margin-top:12px">⚠️ Sem contagem da câmara: a conta considera estoque zero.</div>';
+    else if (d.ultimaProducao && d.ultimaProducao !== d.hoje) h += '<div class="msg info" style="display:block;margin-top:12px">Lembrete: a produção de hoje ainda não foi lançada, então o estoque pode estar baixo demais.</div>';
+    ['Tradicional', 'Especial'].forEach(function (g) {
+      var l = d.itens.filter(function (x) { return x.grupo === g && x.produzir > 0; }).sort(function (a, b) { return b.produzir - a.produzir; });
+      h += '<div class="card" style="margin-top:14px"><div class="lab">' + (g === 'Tradicional' ? '🥟 Tradicionais (' + d.tradicionais + ')' : '⭐ Especiais (' + d.especiais + ')') + '</div>' + (l.length ? l.map(function (x) {
+        return '<div class="rk"><span><b>' + esc(x.sabor) + '</b><br><span style="font-size:13px;color:#7a6552">média ' + f1(x.media) + ' · estoque ' + x.estoque + '</span></span><b style="font-size:22px;color:#260652">' + x.produzir + '</b></div>';
+      }).join('') : '<p class="sub" style="margin:0">Nada a produzir. Estoque cobre.</p>') + '</div>';
+    });
+    var zero = d.itens.filter(function (x) { return x.produzir === 0; }).map(function (x) { return x.sabor + ' (' + x.estoque + ')'; });
+    if (zero.length) h += '<p class="sub" style="font-size:12px">Não precisa fazer: ' + esc(zero.join(', ')) + '.</p>';
+    h += '<p class="sub" style="font-size:12px">Média do mesmo dia da semana nas últimas 4 semanas (' + d.semanasAbertas + ' abertas) + 18% de folga − estoque (contagem + produzido − perdas − vendido; cancelados não contam). Tradicionais em múltiplos de 6; especiais em caixas de 6/8. Palmito, vento e doces ficam fora (feitos na hora). Calculado às ' + esc(d.geradoEm) + '.</p>';
+    el('paConteudo').innerHTML = h;
+  }
 
   // ================= iFOOD =================
   var ifd = { dados: null, aberta: null };
