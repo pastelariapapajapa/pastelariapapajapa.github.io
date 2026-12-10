@@ -143,13 +143,11 @@
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
         <label class="sub" style="margin:0;font-size:12px">Entrou cru (kg)<input type="text" inputmode="decimal" id="rcCru" placeholder="ex.: 10"></label>
         <label class="sub" style="margin:0;font-size:12px">Deu pronto (kg)<input type="text" inputmode="decimal" id="rcPronto" placeholder="ex.: 7,2"></label>
-        <label class="sub" style="margin:0;font-size:12px">Pastéis feitos (un)<input type="text" inputmode="numeric" id="rcPasteis" placeholder="ex.: 120"></label>
-        <label class="sub" style="margin:0;font-size:12px">Sobrou recheio (kg)<input type="text" inputmode="decimal" id="rcSobra" placeholder="0"></label>
       </div>
       <div id="rcPrevia" class="sub" style="margin:10px 0 0;font-weight:700;color:#260652"></div>
       <textarea id="rcObs" rows="2" placeholder="Observação (tempero, fornecedor da carne...)" style="margin-top:8px"></textarea>
       <button class="btn" id="rcSalvar" type="button" style="margin-top:12px">Salvar leva</button>
-      <p class="sub" style="font-size:12px;margin:8px 0 0">Pese o cru antes de temperar/cozinhar e o pronto depois de esfriar. Se ainda não montou os pastéis, deixe "Pastéis" em branco: o rendimento já fica salvo.</p>
+      <p class="sub" style="font-size:12px;margin:8px 0 0">Pese o cru antes de temperar/cozinhar e o pronto depois de esfriar.</p>
     </div>
     <div id="rcPainel"><p class="sub">Carregando...</p></div>
     <button class="btn sec" id="rcAtualizar" type="button" style="margin-top:10px">↻ Atualizar</button>
@@ -1060,7 +1058,7 @@
     if (s === 'amanha') paCarregar();
   }
   el('rcAtualizar').onclick = function () { rcCarregar(); };
-  ['rcCru', 'rcPronto', 'rcPasteis', 'rcSobra'].forEach(function (i) { el(i).oninput = rcPrevia; });
+  ['rcCru', 'rcPronto'].forEach(function (i) { el(i).oninput = rcPrevia; });
   function rcIniciar() { if (!el('rcData').value) el('rcData').value = hojeISO(); rcCarregar(); }
   function rcCarregar() {
     el('rcPainel').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Carregando rendimentos...</p>';
@@ -1068,11 +1066,10 @@
   }
   function f1(n) { return (Number(n) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
   function rcPrevia() {
-    var cru = numBR(el('rcCru').value), pronto = numBR(el('rcPronto').value), pas = numBR(el('rcPasteis').value), sob = numBR(el('rcSobra').value);
+    var cru = numBR(el('rcCru').value), pronto = numBR(el('rcPronto').value);
     var t = [];
     if (cru > 0 && pronto > 0) t.push('Rendimento ' + f1(pronto / cru * 100) + '%');
-    if (pronto > 0 && pas > 0 && sob < pronto) t.push(Math.round((pronto - sob) * 1000 / pas) + ' g por pastel');
-    if (cru > 0 && pronto > 0 && pas > 0 && sob < pronto) t.push(f1(pas / (cru * (pronto - sob) / pronto)) + ' pastéis por kg cru');
+    if (cru > 0 && pronto > 0) t.push('perdeu ' + f1(cru - pronto) + ' kg no preparo');
     el('rcPrevia').textContent = t.join(' · ');
   }
   function rcDesenhar() {
@@ -1080,17 +1077,16 @@
     el('rcLista').innerHTML = d.nomes.map(function (n) { return '<option value="' + esc(n) + '">'; }).join('');
     h += '<div class="card"><div class="lab">📊 Rendimento médio (60 dias)</div>' + (d.medias.length ? d.medias.map(function (m) {
       return '<div class="rk"><span><b>' + esc(m.recheio) + '</b><br><span style="font-size:13px;color:#7a6552">' + m.levas + (m.levas > 1 ? ' levas' : ' leva') + ' · última ' + dBR(m.ultima) +
-        (m.cruPor100 ? ' · 100 pastéis = ' + f1(m.cruPor100) + ' kg cru' : '') + '</span></span><span style="text-align:right;white-space:nowrap"><b>' + f1(m.rend) + '%</b><br><span style="font-size:13px;color:#7a6552">' +
-        (m.gPastel ? m.gPastel + ' g/pastel' : 'sem pastéis') + '</span></span></div>';
+        '</span></span><b style="font-size:18px">' + f1(m.rend) + '%</b></div>';
     }).join('') : '<p class="sub" style="margin:0">Ainda não tem leva lançada. Lance a primeira aí em cima. 👊</p>') + '</div>';
-    if (d.medias.some(function (m) { return m.porKg; })) {
+    if (false) {
       h += '<div class="card"><div class="lab">🧮 Quanto recheio preciso?</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">' +
         '<select id="rcCalcR" style="padding:12px;border-radius:10px;border:1px solid #e6d3bb;font-size:16px">' + d.medias.filter(function (m) { return m.porKg; }).map(function (m) { return '<option>' + esc(m.recheio) + '</option>'; }).join('') + '</select>' +
         '<input type="text" inputmode="numeric" id="rcCalcN" placeholder="Quantos pastéis?"></div><div id="rcCalcRes" style="margin-top:10px;font-weight:700;color:#260652"></div></div>';
     }
     if (d.ultimas.length) h += '<div class="card"><div class="lab">🕓 Últimas levas</div>' + d.ultimas.map(function (x) {
       return '<div class="rk"><span>' + esc(x.recheio) + ' <span style="font-size:13px;color:#7a6552">· ' + dBR(x.data) + ' · ' + esc(x.quem) + '</span><br><span style="font-size:13px;color:#7a6552">' + f1(x.cru) + ' kg cru → ' + f1(x.pronto) + ' kg pronto' +
-        (x.pasteis ? ' → ' + x.pasteis + ' pastéis' : '') + (x.sobra ? ' (sobrou ' + f1(x.sobra) + ' kg)' : '') + '</span></span><span style="text-align:right;white-space:nowrap"><b>' + f1(x.rend) + '%</b><br><span style="font-size:13px;color:#7a6552">' + (x.gPastel ? x.gPastel + ' g' : '') + '</span></span></div>';
+        '</span></span><b>' + f1(x.rend) + '%</b></div>';
     }).join('') + '</div>';
     el('rcPainel').innerHTML = h;
     if (el('rcCalcN')) {
@@ -1104,13 +1100,13 @@
   el('rcSalvar').onclick = function () {
     var b = this;
     var dados = { recheio: el('rcNome').value.trim(), data: el('rcData').value, cru: numBR(el('rcCru').value), pronto: numBR(el('rcPronto').value),
-      pasteis: numBR(el('rcPasteis').value), sobra: numBR(el('rcSobra').value), obs: el('rcObs').value };
+      obs: el('rcObs').value };
     if (!dados.recheio || !(dados.cru > 0) || !(dados.pronto > 0)) { msg('erro', 'Preencha recheio, quanto entrou cru e quanto deu pronto.'); return; }
     b.disabled = true; b.innerHTML = '<span class="spin"></span>Salvando...';
     api('recheioSalvar', { dados: dados }, function (r) {
       b.disabled = false; b.textContent = 'Salvar leva';
-      msg('ok', '✅ ' + dados.recheio + ': rendeu ' + f1(r.rend) + '%' + (r.gPastel ? ' · ' + r.gPastel + ' g por pastel' : '') + '.');
-      ['rcNome', 'rcCru', 'rcPronto', 'rcPasteis', 'rcSobra', 'rcObs'].forEach(function (i) { el(i).value = ''; }); rcPrevia(); rcCarregar();
+      msg('ok', '✅ ' + dados.recheio + ': rendeu ' + f1(r.rend) + '%.');
+      ['rcNome', 'rcCru', 'rcPronto', 'rcObs'].forEach(function (i) { el(i).value = ''; }); rcPrevia(); rcCarregar();
     }, function (e) { b.disabled = false; b.textContent = 'Salvar leva'; msg('erro', 'Não salvou: ' + e.message); });
   };
 
