@@ -1074,7 +1074,7 @@
       h += '<div class="card" style="margin-top:14px"><div class="lab">💰 Vai cair na conta (maquininha, Pix, iFood, vales)</div>' + (d.receber.length ? d.receber.map(function (x) {
         return '<div style="padding:8px 0;border-bottom:1px solid #f6ead9"><div class="rk" style="border:0;padding:0"><b>' + (x.data === d.hoje ? 'Hoje' : dBR(x.data)) + '</b><b style="color:#2b8a3e">R$ ' + fmtR(x.liquido) + '</b></div>' +
           x.itens.map(function (i) { return '<div style="display:flex;justify-content:space-between;font-size:13px;color:#7a6552;margin-top:2px"><span>' + esc(i.forma) + ' → ' + esc(i.conta) + ' (' + i.qtd + ')</span><span>R$ ' + fmtR(i.bruto) + (i.taxa ? ' − ' + fmtR(i.taxa) : '') + '</span></div>'; }).join('') + '</div>';
-      }).join('') : '<p class="sub" style="margin:0">Nada previsto pra cair.</p>') + '<p class="sub" style="font-size:12px;margin:8px 0 0">Datas e taxas vêm da configuração de cada forma de pagamento no Suitable (Dia Recebimento e Taxa).</p></div>';
+      }).join('') : '<p class="sub" style="margin:0">Nada previsto pra cair.</p>') + '<p class="sub" style="font-size:12px;margin:8px 0 0">Datas e taxas vêm da configuração de cada forma de pagamento no Suitable (Dia Recebimento e Taxa). Tuna: R$ 0,59 por transação.</p></div>';
     } else if (fin.sub === 'concil') {
       var pend = d.conciliacao.filter(function (c) { return c.status === 'Pendente'; }).length;
       h += '<p class="sub" style="margin:0 0 10px">Abra o extrato do banco/app e confira cada dia. Se bateu, toque ✓. Se não, digite quanto caiu de verdade. ' + (pend ? '<b>' + pend + ' pendentes.</b>' : '') + '</p>';
