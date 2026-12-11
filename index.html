@@ -204,7 +204,20 @@
   </div>
 
   <div id="telaPainel" class="hide">
-    <div id="pnConteudo"><p class="sub">Carregando painel...</p></div>
+    <div class="chips" id="pnAbas">
+      <button type="button" data-sub="dia" class="on">📊 Resumo do dia</button>
+      <button type="button" data-sub="equipe">✅ Equipe</button>
+    </div>
+    <div id="pnDia">
+      <div style="display:flex;gap:6px;align-items:center;margin-bottom:10px">
+        <div class="chips" id="pnDiaQual" style="margin:0"><button type="button" data-d="0" class="on">Hoje</button><button type="button" data-d="-1">Ontem</button></div>
+        <input type="date" id="pnDiaData" style="flex:1;padding:8px;border:1px solid #e6d3bb;border-radius:10px;font-size:15px">
+      </div>
+      <div id="pnDiaConteudo"><p class="sub">Carregando...</p></div>
+    </div>
+    <div id="pnEquipe" class="hide">
+      <div id="pnConteudo"><p class="sub">Carregando painel...</p></div>
+    </div>
     <button class="btn sec" id="pnAtualizar" style="margin-top:10px">↻ Atualizar</button>
   </div>
   <div id="telaCmv" class="hide">
@@ -609,7 +622,7 @@
     msg('', '');
     window.scrollTo(0, 0);
     if (id === 'telaChecklist') carregarChecklist();
-    if (id === 'telaPainel') carregarPainel();
+    if (id === 'telaPainel') pnIniciar();
     if (id === 'telaCmv') cmvIniciar();
     if (id === 'telaFin') finIniciar();
     if (id === 'telaUsuarios') usrIniciar();
@@ -756,7 +769,7 @@
   }
 
   // ================= PAINEL =================
-  el('pnAtualizar').onclick = function () { carregarPainel(); };
+  el('pnAtualizar').onclick = function () { if (pn.sub === 'dia') pnDia(pn.data); else carregarPainel(); };
   function carregarPainel() {
     el('pnConteudo').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Carregando painel...</p>';
     apiRapido('painelChecklist', {}, desenharPainel, function (e) { el('pnConteudo').innerHTML = ''; msg('erro', 'Não carregou o painel: ' + e.message); });
@@ -791,6 +804,71 @@
         function (e) { b.disabled = false; b.textContent = '📷 Tirar foto modelo'; msg('erro', 'Não salvou: ' + e.message); });
     });
   };
+
+  // ================= PAINEL: RESUMO DO DIA =================
+  var pn = { sub: 'dia', data: '' };
+  Array.prototype.forEach.call(el('pnAbas').children, function (b) { b.onclick = function () { pnSub(b.dataset.sub); }; });
+  Array.prototype.forEach.call(el('pnDiaQual').children, function (b) {
+    b.onclick = function () { var d = new Date(); d.setDate(d.getDate() + Number(b.dataset.d)); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); pnDia(d.toISOString().slice(0, 10)); };
+  });
+  el('pnDiaData').onchange = function () { if (this.value) pnDia(this.value); };
+  function pnIniciar() { if (!pn.data) pn.data = hojeISO(); pnSub(pn.sub); }
+  function pnSub(s) {
+    pn.sub = s;
+    Array.prototype.forEach.call(el('pnAbas').children, function (b) { b.classList.toggle('on', b.dataset.sub === s); });
+    el('pnDia').classList.toggle('hide', s !== 'dia'); el('pnEquipe').classList.toggle('hide', s !== 'equipe');
+    if (s === 'dia') pnDia(pn.data || hojeISO()); else carregarPainel();
+  }
+  function pnDia(iso) {
+    pn.data = iso; el('pnDiaData').value = iso;
+    var hj = hojeISO(), d1 = new Date(); d1.setDate(d1.getDate() - 1); d1.setMinutes(d1.getMinutes() - d1.getTimezoneOffset());
+    Array.prototype.forEach.call(el('pnDiaQual').children, function (b) { b.classList.toggle('on', (b.dataset.d === '0' && iso === hj) || (b.dataset.d === '-1' && iso === d1.toISOString().slice(0, 10))); });
+    el('pnDiaConteudo').innerHTML = '<p class="sub"><span class="spin" style="border-color:#7c3aed;border-top-color:transparent"></span>Puxando o dia do Suitable...</p>';
+    var k = iso;
+    api('resumoDia', { data: iso }, function (d) { if (pn.data === k) pnDiaDesenhar(d); }, function (e) { el('pnDiaConteudo').innerHTML = ''; msg('erro', 'Não carregou: ' + e.message); });
+  }
+  function barra(v, mx, cor) { return '<div style="flex:1;background:#f1e8fb;border-radius:6px;height:12px;overflow:hidden"><div style="height:100%;width:' + (mx ? Math.round(v / mx * 100) : 0) + '%;background:' + cor + '"></div></div>'; }
+  function pnDiaDesenhar(d) {
+    if (d.semChave) { el('pnDiaConteudo').innerHTML = '<div class="msg info" style="display:block">🔑 Suitable não conectado.</div>'; return; }
+    var h = '';
+    if (d.erro) h += '<div class="msg erro" style="display:block">Suitable: ' + esc(d.erro) + '</div>';
+    var c = d.comparacao, varp = '';
+    if (c && c.valor) { var p = Math.round((d.faturamento - c.valor) / c.valor * 100); varp = '<div style="font-size:13px;margin-top:4px;color:' + (p >= 0 ? '#b2f2bb' : '#ffc9c9') + '">' + (p >= 0 ? '▲ ' : '▼ ') + Math.abs(p) + '% vs ' + dBR(c.data) + (c.ateHora ? ' até ' + c.ateHora : '') + ' (R$ ' + fmtR(c.valor) + ')</div>'; }
+    h += '<div class="card" style="text-align:center;background:#260652;color:#fff;border-color:#260652"><div style="font-size:14px;opacity:.85">' + (d.hoje ? 'Hoje até ' + esc(d.geradoEm) : 'Dia ' + dBR(d.data)) + '</div>' +
+      '<div style="font-size:36px;font-weight:800;margin:4px 0">R$ ' + fmtR(d.faturamento) + '</div>' + varp + '</div>';
+    h += '<div class="kpis"><div class="kpi"><span>Pedidos</span><b>' + d.pedidos + '</b></div><div class="kpi"><span>Ticket médio</span><b style="font-size:19px">R$ ' + fmtR(d.ticket) + '</b></div><div class="kpi"><span>Pastéis vendidos</span><b>' + d.pasteis.total + '</b></div></div>';
+    var mxc = Math.max.apply(null, d.canais.map(function (x) { return x.valor; }).concat([1]));
+    h += '<div class="card" style="margin-top:14px"><div class="lab">🛒 Por canal</div>' + (d.canais.length ? d.canais.map(function (x) {
+      return '<div style="display:flex;align-items:center;gap:8px;margin:7px 0;font-size:14px"><span style="width:104px">' + esc(x.canal) + '</span>' + barra(x.valor, mxc, x.canal === 'iFood' ? '#ea1d2c' : '#7c3aed') + '<span style="width:118px;text-align:right">R$ ' + fmtR(x.valor) + ' <span style="color:#7a6552">(' + x.pedidos + ')</span></span></div>';
+    }).join('') : '<p class="sub" style="margin:0">Sem pedidos ainda.</p>') + '</div>';
+    if (d.horas.length) {
+      var mxh = Math.max.apply(null, d.horas.map(function (x) { return x.pedidos; }));
+      h += '<div class="card"><div class="lab">🕐 Pedidos por hora</div><div style="display:flex;align-items:flex-end;gap:3px;height:90px">' + d.horas.map(function (x) {
+        return '<div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%"><span style="font-size:10px;color:#7a6552">' + x.pedidos + '</span><div style="width:100%;background:#7c3aed;border-radius:4px 4px 0 0;height:' + Math.max(3, Math.round(x.pedidos / mxh * 70)) + 'px"></div><span style="font-size:10px">' + x.hora + 'h</span></div>';
+      }).join('') + '</div></div>';
+    }
+    h += '<div class="kpis" style="grid-template-columns:1fr 1fr 1fr"><div class="kpi"><span>Produzido</span><b>' + d.producao.total + '</b></div><div class="kpi"><span>Perdas</span><b style="color:' + (d.perdas.total ? '#c92a2a' : '#260652') + '">' + d.perdas.total + '</b></div><div class="kpi"><span>Cancelados</span><b style="color:' + (d.cancelados.pedidos ? '#e8590c' : '#260652') + '">' + d.cancelados.pedidos + '</b><span>R$ ' + fmtR(d.cancelados.valor) + '</span></div></div>';
+    if (d.pasteis.sabores.length) {
+      var mxs = d.pasteis.sabores[0].qtd;
+      h += '<div class="card" style="margin-top:14px"><div class="lab">🥟 Pastéis mais vendidos</div>' + d.pasteis.sabores.slice(0, 8).map(function (x) {
+        return '<div style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:14px"><span style="width:150px">' + esc(x.sabor) + '</span>' + barra(x.qtd, mxs, '#e8590c') + '<b style="width:30px;text-align:right">' + x.qtd + '</b></div>';
+      }).join('') + '</div>';
+    }
+    if (d.perdas.sabores.length) h += '<div class="card"><div class="lab" style="color:#c92a2a">🗑️ Perdas</div><p style="margin:0;font-size:14px">' + d.perdas.sabores.map(function (x) { return esc(x.sabor) + ' ' + x.qtd; }).join(' · ') + '</p></div>';
+    if (d.producao.sabores.length) h += '<div class="card"><div class="lab">📦 Produção lançada</div><p style="margin:0;font-size:14px">' + d.producao.sabores.map(function (x) { return esc(x.sabor) + ' ' + x.qtd; }).join(' · ') + '</p></div>';
+    else h += '<div class="msg info" style="display:block">📦 Nenhuma produção lançada nesse dia.</div>';
+    if (d.checklist && d.checklist.total) {
+      var k = d.checklist;
+      h += '<div class="card"><div class="lab">✅ Checklist da equipe</div><div class="rk"><span>Feitas</span><b>' + k.feitas + '/' + k.total + '</b></div>' +
+        (k.vencidas ? '<div class="rk"><span>Vencidas sem fazer</span><b style="color:#c92a2a">' + k.vencidas + '</b></div>' : '') +
+        (k.atrasadas ? '<div class="rk"><span>Feitas atrasadas</span><b style="color:#e8590c">' + k.atrasadas + '</b></div>' : '') +
+        k.porSetor.map(function (s) { return '<div class="rk"><span style="color:#7a6552">' + esc(s.setor) + '</span><span>' + s.feitas + '/' + s.total + '</span></div>'; }).join('') +
+        (k.alertas.length ? '<p style="margin:8px 0 0;font-size:13px;color:#c92a2a">' + k.alertas.map(esc).join('<br>') + '</p>' : '') +
+        '<p class="sub" style="font-size:12px;margin:8px 0 0">Detalhes na aba ✅ Equipe.</p></div>';
+    }
+    h += '<p class="sub" style="font-size:12px">Vendas e canais vêm dos pedidos do Suitable (cancelados ficam fora). Produção e perdas vêm do que a equipe lança no app.</p>';
+    el('pnDiaConteudo').innerHTML = h;
+  }
 
   // ================= CMV =================
   var cmv = { cfg: null, itens: [], pagamento: '', base64: '', mime: '', sub: 'lancar' };
