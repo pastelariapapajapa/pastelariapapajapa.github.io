@@ -86,6 +86,8 @@
   .voltar span{font-size:17px;font-weight:800;color:#260652}
   .rk{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #f6ead9;font-size:15px}
   .nota{font-weight:800;padding:2px 10px;border-radius:10px}
+  #sync{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:#212529;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;z-index:999;display:none;box-shadow:0 2px 8px rgba(0,0,0,.25)}
+  #sync.on{display:block}
 </style>
 </head>
 <body class="notranslate">
@@ -121,6 +123,7 @@
   </div>
 
   <div id="msg" class="msg"></div>
+  <div id="sync"></div>
 
   <div id="telaProducao" class="hide">
   <div class="chips" id="prodAbas">
@@ -335,12 +338,35 @@
       .catch(function (e) { falha(new Error('sem conexão (' + e.message + ')')); });
   }
   // Mostra na hora o último resultado guardado no celular e atualiza por trás (deixa o app instantâneo).
+  // Enquanto atualiza, aparece um aviso embaixo; se tocar em Atualizar de novo, não dispara outra busca igual.
+  var emAndamento = {}, syncTimer = null;
+  function syncAviso(t, some) {
+    var s = el('sync'); if (!s) return;
+    clearTimeout(syncTimer);
+    if (!t) { s.className = ''; return; }
+    s.textContent = t; s.className = 'on';
+    if (some) syncTimer = setTimeout(function () { s.className = ''; }, some);
+  }
+  function horaDe(ms) { var d = new Date(ms); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
   function apiRapido(acao, corpo, ok, falha) {
     var k = 'pjc_' + acao + '_' + ((typeof SESS !== 'undefined' && SESS && SESS.usuario) ? SESS.usuario.id : '');
-    var tinha = false;
-    try { var c = localStorage.getItem(k); if (c) { tinha = true; ok(JSON.parse(c), true); } } catch (e) {}
-    api(acao, corpo, function (d) { try { localStorage.setItem(k, JSON.stringify(d)); } catch (e) {} ok(d, false); },
-      function (e) { if (tinha) msg('info', 'Mostrando o último dado salvo (sem conexão agora).'); else falha(e); });
+    var tinha = false, quando = 0;
+    try {
+      var c = localStorage.getItem(k);
+      if (c) { var o = JSON.parse(c); tinha = true; if (o && o.__em) { quando = o.__em; o = o.d; } ok(o, true); }
+    } catch (e) {}
+    if (tinha) syncAviso('🔄 Atualizando...' + (quando ? ' (mostrando dados das ' + horaDe(quando) + ')' : ''));
+    if (emAndamento[k]) return tinha;
+    emAndamento[k] = true;
+    api(acao, corpo, function (d) {
+      emAndamento[k] = false;
+      try { localStorage.setItem(k, JSON.stringify({ __em: Date.now(), d: d })); } catch (e) {}
+      ok(d, false);
+      if (tinha) syncAviso('✅ Atualizado às ' + horaDe(Date.now()), 2500);
+    }, function (e) {
+      emAndamento[k] = false;
+      if (tinha) syncAviso('⚠️ Não consegui atualizar agora' + (quando ? ' — dados das ' + horaDe(quando) : ''), 6000); else falha(e);
+    });
     return tinha;
   }
   var estado = { tipo: null, fotoUrl: '', lendo: false, motivo: '', fotoPerdaUrl: '', enviandoPerda: false };
